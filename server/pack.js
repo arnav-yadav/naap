@@ -96,7 +96,15 @@ function summarize(sheets, L, W, kerf, pieceCount, tooBig) {
   const used = sheets.reduce((a, s) => a + s.placed.reduce((b, p) => b + p.w * p.h, 0), 0);
   // the biggest reusable offcut on the last sheet ("bacha hua tukda")
   const last = sheets[sheets.length - 1];
-  const offcut = last ? last.free.reduce((m, r) => (r.w * r.h > m.w * m.h ? r : m), { w: 0, h: 0 }) : { w: 0, h: 0 };
+  // the reusable offcut on the last sheet: the larger of the full-width strip below all pieces or the
+  // full-height strip right of them (each comes off in one straight cut), else the biggest free rectangle
+  let offcut = { w: 0, h: 0 };
+  if (last && last.placed.length) {
+    const maxX = Math.max(...last.placed.map(p => p.x + p.w)), maxY = Math.max(...last.placed.map(p => p.y + p.h));
+    const right = { w: L - maxX - kerf, h: W }, below = { w: L, h: W - maxY - kerf };
+    const inner = last.free.reduce((m, r) => (r.w * r.h > m.w * m.h ? r : m), { w: 0, h: 0 });
+    offcut = [right, below, inner].filter(r => r.w > 0 && r.h > 0).reduce((m, r) => (r.w * r.h > m.w * m.h ? r : m), { w: 0, h: 0 });
+  }
   return {
     sheet: { length: L, width: W }, kerf,
     sheets: sheets.map(s => ({ index: s.index, placed: s.placed, used_pct: round1(100 * s.placed.reduce((b, p) => b + p.w * p.h, 0) / sheetArea) })),

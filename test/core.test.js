@@ -111,3 +111,9 @@ test('random wardrobes: every layout valid, never worse than one part per sheet'
 test('edge band metres = perimeter × qty + 5%', () => {
   assert.equal(edgeBandMetres([{ length_mm: 600, width_mm: 400, qty: 2, edge_band: true }, { length_mm: 1000, width_mm: 1000, qty: 1, edge_band: false }]), 4.2);
 });
+
+test('offcut: the full strip left after the pieces (one straight cut), not a fragment', () => {
+  const plan = pack([P(864, 533, 4)], SHEET, 3);
+  // 2 × 864 + 3 = 1731 used along the length → right strip 2440 − 1731 − 3 = 706 × 1220
+  assert.deepEqual(plan.offcut, { length: 1220, width: 706 });
+});
