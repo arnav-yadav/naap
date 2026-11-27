@@ -71,7 +71,7 @@ function renderHome() {
   <header class="top"><div class="brand">${icon.saw}<span>Barhai Cut</span></div></header>
   <section class="hero-home">
     <h1>Bol ke naap do. <em>Ply kam kharcho.</em></h1>
-    <p>Part ka size Hindi mein boliye — “shelf sava do foot by ek foot, paanch”. App batayega kitni sheet lagengi, kaise kaatna hai, aur kitna kharcha.</p>
+    <p>Part ka size Hindi mein boliye — “shelf sava do foot by ek foot, paanch piece”. App batayega kitni sheet lagengi, kaise kaatna hai, aur kitna kharcha.</p>
   </section>
   <div class="cta-row">
     <button class="btn primary" data-action="new-job">${icon.plus}Naya kaam</button>
@@ -113,12 +113,12 @@ function renderJob() {
   </header>
   <section class="summary" aria-live="polite">
     <div class="big">${plan.sheets_used}</div>
-    <div class="unit">sheet lagengi · <span class="deva">शीट</span><small>${feetInches(job.sheet_length)} × ${feetInches(job.sheet_width)} · ${job.thickness} mm ply</small></div>
+    <div class="unit">sheet lagengi <span class="gloss">sheets to buy</span><small>${feetInches(job.sheet_length)} × ${feetInches(job.sheet_width)} · ${job.thickness} mm ply</small></div>
   </section>
   <div class="stats">
-    <div class="stat primary"><small>Kharcha · <span class="deva">खर्चा</span></small><b>${cost.total != null ? rupee(cost.total) : job.sheet_rate ? rupee(0) : '<span style="font-size:14px;font-weight:600">Rate boliye</span>'}</b></div>
-    <div class="stat ${plan.waste_pct > 30 ? 'warn' : ''}"><small>Bekaar · <span class="deva">बेकार</span></small><b>${plan.sheets_used ? `${plan.waste_pct}%` : '—'}</b></div>
-    <div class="stat"><small>Piece</small><b>${pieces}</b></div>
+    <div class="stat primary"><small>Kharcha <span class="gloss">cost</span></small><b>${cost.total != null ? rupee(cost.total) : job.sheet_rate ? rupee(0) : '<span style="font-size:14px;font-weight:600">Rate boliye</span>'}</b></div>
+    <div class="stat ${plan.waste_pct > 30 ? 'warn' : ''}"><small>Bekaar <span class="gloss">waste</span></small><b>${plan.sheets_used ? `${plan.waste_pct}%` : '—'}</b></div>
+    <div class="stat"><small>Piece <span class="gloss">pieces</span></small><b>${pieces}</b></div>
   </div>
   <div class="specs">
     <button class="chip" data-action="job-settings">${job.sheet_rate ? `${rupee(job.sheet_rate)} / sheet` : 'Sheet ka rate'}</button>
@@ -128,15 +128,15 @@ function renderJob() {
   </div>
   ${plan.too_big.length ? `<div class="alert"><span><b>Sheet se bada:</b> ${plan.too_big.map(p => `${esc(p.label || 'part')} ${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}`).join(', ')}. Jod lagana padega ya badi sheet. (${unplaced} piece sheets mein nahi gine)</span></div>` : ''}
   ${plan.sheets.length ? `<div class="sheets">${plan.sheets.map(sh => sheetSvg(sh, plan, parts)).join('')}</div>` : ''}
-  ${plan.offcut && plan.sheets_used ? `<p class="note" style="padding:8px 20px 0">Sheet ${plan.offcut?.sheet ?? plan.sheets_used} mein bacha tukda: <span class="mono">${feetInches(plan.offcut.length)} × ${feetInches(plan.offcut.width)}</span> — agle kaam mein lagaiye.</p>` : ''}
+  ${plan.offcut && plan.sheets_used ? `<p class="note" style="padding:8px 20px 0">Sheet ${plan.offcut?.sheet ?? plan.sheets_used} mein bacha tukda <span class="gloss">reusable offcut</span>: <span class="mono">${feetInches(plan.offcut.length)} × ${feetInches(plan.offcut.width)}</span> — agle kaam mein lagaiye.</p>` : ''}
   <h2 class="sec">Parts<small>${parts.length ? `${parts.length} line` : ''}</small></h2>
   ${parts.length ? `<ul class="parts">${parts.map((p, i) => `<li><button class="part" data-action="edit-part" data-id="${p.id}">
       <span class="num">${i + 1}</span><span class="sw" style="background:${colorFor(p.label, parts)}"></span>
-      <span class="t"><b>${esc(p.label || 'Part')}${p.grain_lock ? '<span class="tag">grain</span>' : ''}${p.edge_band ? '<span class="tag">patti</span>' : ''}</b>
+      <span class="t"><b>${esc(p.label || `Part ${i + 1}`)}${p.grain_lock ? '<span class="tag">grain</span>' : ''}${p.edge_band ? '<span class="tag">patti</span>' : ''}</b>
         <span class="ft">${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}</span><small>${p.length_mm} × ${p.width_mm} mm</small></span>
       <span class="q">${p.qty}<small> pc</small></span></button></li>`).join('')}</ul>`
     : `<div class="hint-box"><b>Pehla part boliye</b>Neeche laal mic dabaiye aur size boliye. Ya likhiye.
-        <div class="say-chips">${['almari ka darwaza do foot chhe inch by chhe foot, do piece', 'shelf sava do foot by ek foot paanch', '18 mm ply, 8 by 4 sheet'].map(s => `<button data-action="say" data-text="${esc(s)}">“${esc(s)}”</button>`).join('')}</div></div>`}
+        <div class="say-chips">${['almari ka darwaza do foot chhe inch by chhe foot, do piece', 'shelf sava do foot by ek foot paanch piece', '18 mm ply, 8 by 4 sheet'].map(s => `<button data-action="say" data-text="${esc(s)}">“${esc(s)}”</button>`).join('')}</div></div>`}
   ${speakBar()}`;
 }
 
@@ -410,7 +410,7 @@ function jobSettings() {
       <div class="three"><label class="field">Motai (mm)<input name="thickness" type="number" inputmode="numeric" value="${j.thickness}"></label>
       <label class="field">Kerf (mm)<input name="kerf" type="number" inputmode="decimal" step="0.5" value="${j.kerf}"></label>
       <label class="field">₹ / sheet<input name="sheet_rate" type="number" inputmode="numeric" value="${j.sheet_rate ?? ''}"></label></div>
-      <label class="field">Patti ₹ / metre<input name="band_rate" type="number" inputmode="numeric" value="${j.band_rate ?? ''}"></label>
+      <label class="field">Patti (edge banding) ₹ / metre<input name="band_rate" type="number" inputmode="numeric" value="${j.band_rate ?? ''}" placeholder="jaise 12"></label>
       <div class="actions"><button class="btn" type="button" data-action="delete-job" style="color:var(--pencil)">Kaam mitao</button><button class="btn primary" type="submit">${icon.check}Save</button></div>
     </form></div>`;
   openSheet();

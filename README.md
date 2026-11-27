@@ -1,6 +1,6 @@
 # Barhai Cut — *bol ke kaato*
 
-**A carpenter speaks plywood part sizes in Hindi, the way they're measured on site: "shelf sava do foot by ek foot, paanch".** Barhai Cut reads every part back in feet-inches and mm, then works out:
+**A carpenter speaks plywood part sizes in Hindi, the way they're measured on site: "shelf sava do foot by ek foot, paanch piece".** Barhai Cut reads every part back in feet-inches and mm, then works out:
 - **how many 8×4 sheets to buy**;
 - **how to cut them**: a drawing of each sheet with every piece labelled;
 - **the material cost**, and the reusable offcut left over.
@@ -88,8 +88,8 @@ Run `node eval/run.js`. With a Sarvam key, `node eval/run.js --audio` scores rec
 | Run | Correct | Unsafe (a wrong size ready to save) |
 |---|---|---|
 | Written sentences, built-in parser | 53/53 | 0 |
-| Adversarial review 1: 207 realistic utterances | 180 right, 14 asked, 2 shown with a question on the card | 0 silent |
-| Adversarial review 2: 200 new utterances (generalisation check) | 180 right, 17 asked, 2 over-asked, 1 shown with a question on the card | 0 silent |
+| Adversarial review 1: 207 realistic utterances (`node eval/adversarial/round1.mjs`) | 180 right, 14 asked, 2 shown with a question on the card | 0 silent |
+| Adversarial review 2: 200 new utterances, a generalisation check (`node eval/adversarial/final.mjs main`) | 180 right, 17 asked, 2 over-asked, 1 shown with a question on the card | 0 silent |
 | Recorded voice | *to do* | |
 
 ## What it depends on
