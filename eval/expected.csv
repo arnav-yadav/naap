@@ -29,3 +29,16 @@ S27,shelf ko paanch se aath kar do,CMD:set_qty
 S28,18 mm ply 8 by 4 sheet,CMD:set_thickness+set_sheet
 S29,kerf chaar mm,CMD:set_kerf
 S30,sheet ka rate do hazaar paanch sau,CMD:set_rate
+S31,shelf 600 by 400 12,600x400x12
+S32,top 1800 by 600 2,1800x600x2
+S33,2 side 6 foot by 2 foot aur 4 shelf 2 foot by 1 foot,1829x610x2;610x305x4
+S34,shelf 2 foot by 1 foot 4 side 6 foot by 2 foot 2,ASK
+S35,2 foot by 1 foot shelf 4,610x305x4
+S36,twenty four inch by twelve inch four pieces,610x305x4
+S37,sheet 8 by 4,CMD:set_sheet
+S38,shelf 2 foot by 1 foot 4 nahi 5 piece,ASK
+S39,shelf 2 foot by 1 foot hata do,ASK
+S40,side 6 foot by 2 foot grain seedha do piece,1829x610x2g
+S41,shelf 2 foot by 1 foot ek darjan,610x305x12
+S42,shutter 6 foot by 1.5 foot 2 grain ghumana mat,1829x457x2g
+S43,shelf 2 by 1,ASK

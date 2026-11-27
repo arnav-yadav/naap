@@ -3,13 +3,13 @@
 // (sava, sadhe, paune, dedh, dhai, aadha), foot/inch/cm/mm/meter in many spellings, 2'6", "2 ft 6 in".
 
 export const MM = { ft: 304.8, in: 25.4, cm: 10, mm: 1, m: 1000 };
-const BY = /^(by|bai|baai|bye|into|cross|guna|gunaa|x|बाय|बाई|गुणा|lambai|lamba|lambi|length|लंबाई)$/u;
+const BY = /^(by|bai|baai|bye|buy|pai|vy|baay|into|cross|guna|gunaa|x|बाय|बाई|गुणा|lambai|lamba|lambi|length|लंबाई)$/u;
 
 const ONES = {
   zero: 0, shunya: 0, ek: 1, one: 1, do: 2, two: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4,
   paanch: 5, panch: 5, five: 5, chhe: 6, che: 6, chhah: 6, chah: 6, six: 6, saat: 7, sat: 7, seven: 7,
   aath: 8, ath: 8, eight: 8, nau: 9, nine: 9, das: 10, dus: 10, ten: 10,
-  gyarah: 11, gyara: 11, eleven: 11, barah: 12, bara: 12, twelve: 12, terah: 13, tera: 13, thirteen: 13,
+  gyarah: 11, gyara: 11, eleven: 11, barah: 12, bara: 12, baarah: 12, baara: 12, twelve: 12, terah: 13, tera: 13, thirteen: 13,
   chaudah: 14, chauda: 14, fourteen: 14, pandrah: 15, pandra: 15, fifteen: 15, solah: 16, sola: 16, sixteen: 16,
   satrah: 17, satra: 17, seventeen: 17, atharah: 18, athara: 18, attharah: 18, eighteen: 18,
   unnis: 19, unees: 19, nineteen: 19, bees: 20, bis: 20, twenty: 20, ikkis: 21, ikkees: 21, bais: 22, baees: 22,
@@ -31,10 +31,10 @@ const PRE = { sava: 0.25, savaa: 0.25, 'सवा': 0.25, sadhe: 0.5, saade: 0.5
 const WHOLE_FRAC = { dedh: 1.5, derh: 1.5, dedh_: 1.5, 'डेढ़': 1.5, 'डेढ': 1.5, dhai: 2.5, dhaai: 2.5, 'ढाई': 2.5, aadha: 0.5, adha: 0.5, 'आधा': 0.5, half: 0.5 };
 
 const UNIT_WORDS = [
-  ['ft', /^(foot|feet|ft|fut|futt|fit|feat|फुट|फ़ुट|फीट|'|’)$/u],
+  ['ft', /^(foot|feet|ft|fut|futt|fit|feat|food|फुट|फ़ुट|फीट|फ़ीट|'|’)$/u],
   ['in', /^(inch|inches|in|inc|ench|इंच|"|”)$/u],
   ['cm', /^(cm|cms|centi|centimeter|centimetre|सेंटीमीटर|सेमी)$/u],
-  ['mm', /^(mm|millimeter|millimetre|mili|milli|सूत|एमएम)$/u],
+  ['mm', /^(mm|millimeter|millimetre|mili|milli|मिमी|एमएम)$/u],
   ['m', /^(m|meter|metre|mtr|मीटर)$/u],
 ];
 export const unitOf = (tok) => UNIT_WORDS.find(([, re]) => re.test(tok))?.[0] ?? null;
@@ -44,6 +44,7 @@ export function normalize(text) {
     .replace(/[०-९]/g, d => String('०१२३४५६७८९'.indexOf(d)))
     .replace(/(\d)\s*(?:'|’)\s*(\d+)\s*(?:"|”)/g, '$1 ft $2 in')      // 2'6" → 2 ft 6 in (inch mark required: 6' 2 = 6 ft, qty 2)
     .replace(/(\d)\s*(?:'|’)/g, '$1 ft ').replace(/(\d)\s*(?:"|”)/g, '$1 in ')
+    .replace(/(\d)\s*(?:ft|feet|foot)\s*(\d+)\s*(?:in|inch)\b/g, '$1 ft $2 in')   // 2ft6in
     .replace(/(\d)(mm|cm|ft|in|m)\b/g, '$1 $2')
     .replace(/(\d)\s*[x×✕*]\s*(\d)/g, '$1 by $2')
     .replace(/\s+[x×✕*]\s+/g, ' by ')
@@ -57,17 +58,22 @@ export function readNumber(tokens, i) {
   if (PRE[tokens[j]] !== undefined && j + 1 < tokens.length) { pre = PRE[tokens[j]]; j++; }
   const one = (t) => (/^\d+(?:\.\d+)?$/.test(t) ? Number(t) : ONES[t] ?? WHOLE_FRAC[t]);
   let first = one(tokens[j]);
+  if (first === undefined && SCALE[tokens[j]] && !pre) { first = 1; j--; }   // "sau piece" = 100, "hazaar" = 1000
   if (first === undefined) return null;
-  let total = 0, cur = first;
+  let total = 0, cur = first, scaled = false;
+  const isWord = (t) => !/^\d/.test(t ?? '');
+  // English tens + ones: "twenty four"
+  if (isWord(tokens[j]) && first >= 20 && first <= 90 && first % 10 === 0 && isWord(tokens[j + 1]) && ONES[tokens[j + 1]] >= 1 && ONES[tokens[j + 1]] <= 9 && !SCALE[tokens[j + 2]]) { cur += ONES[tokens[j + 1]]; j++; }
   j++;
-  // compounds with sau / hazaar
+  // compounds with sau / hazaar ("chaar sau pachaas", "do hazaar paanch sau"). Only spoken number WORDS
+  // after a scale word add on; digits never merge ("600 by 400 12" is 400 and then 12 pieces).
   while (j < tokens.length) {
     const sc = SCALE[tokens[j]];
-    if (sc !== undefined) { cur = (cur || 1) * sc; j++; if (sc === 1000) { total += cur; cur = 0; } continue; }
+    if (sc !== undefined) { cur = (cur || 1) * sc; j++; scaled = true; if (sc === 1000) { total += cur; cur = 0; } continue; }
+    if (!scaled || !isWord(tokens[j])) break;
     const n = one(tokens[j]);
-    // "paanch sau pachaas": a smaller number after a scale word adds on
-    if (n !== undefined && (total + cur) >= 100 && n < 100 && !(j + 1 < tokens.length && SCALE[tokens[j + 1]])) { cur += n; j++; continue; }
-    if (n !== undefined && total >= 1000 && n < 1000) { cur = n; j++; continue; }
+    if (n !== undefined && n < 100 && !(j + 1 < tokens.length && SCALE[tokens[j + 1]])) { cur += n; j++; continue; }
+    if (n !== undefined && total >= 1000 && n < 10 && SCALE[tokens[j + 1]] === 100) { cur = n; j++; continue; }
     break;
   }
   let value = total + cur;

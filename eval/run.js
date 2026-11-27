@@ -15,7 +15,7 @@ const rows = fs.readFileSync(path.join(HERE, 'expected.csv'), 'utf8').split(/\r?
   const i = l.indexOf(','), j = l.lastIndexOf(',');
   return { id: l.slice(0, i), text: l.slice(i + 1, j), expect: l.slice(j + 1) };
 });
-const blocking = new Set(['unit', 'qty']);
+const blocking = new Set(['unit', 'qty', 'unclear']);
 let correct = 0, unsafe = 0, missing = 0;
 const fails = [];
 for (const r of rows) {

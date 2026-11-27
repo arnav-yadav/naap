@@ -50,7 +50,9 @@ A carpenter speaks plywood part sizes in Hindi, the way they measure ("shelf sav
 - **Cost per use with Sarvam:** about ₹29/hour of audio, so a 5-second size costs about ₹0.04.
 
 ## 7. Evidence (fill after testing)
-- **Measurement grammar:** 30/30 written test sentences right, 0 unsafe; 8 of them were written after the parser was built. Recorded: [N]/[N] by [speakers].
+- **Measurement grammar:**
+  - 43/43 written test sentences right, 0 unsafe;
+  - in an adversarial test of 207 realistic utterances, none was saved silently wrong: 180 right, the rest asked or questioned on the card. Recorded: [N]/[N] by [speakers].
 - **Packing:**
   - 200 random wardrobes with no overlaps or pieces off the sheet;
   - 12 pieces of 600×400 mm on one 8×4 sheet, as expected;

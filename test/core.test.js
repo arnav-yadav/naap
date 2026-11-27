@@ -44,7 +44,7 @@ test('spoken parts → millimetres and quantity (spec utterances)', () => {
 });
 
 test('unclear sizes are questions, never guesses', () => {
-  assert.deepEqual(parts('teen by paanch'), [[null, 914, 1524, 1, 'assumed_feet']]);   // read back "3 foot by 5 foot?"
+  assert.deepEqual(parts('teen by paanch'), [[null, 914, 1524, 1, 'unit']]);   // no unit said at all → ask (foot is pre-filled)
   assert.deepEqual(parts('36 by 24 teen'), [[null, null, null, 3, 'unit']]);           // inch or cm? ask
   assert.equal(parseUtterance('tel ki tanki').intent, 'unclear');
   assert.equal(parseUtterance('shelf do foot').question, 'second_side');
@@ -138,7 +138,7 @@ test('review: counts before labels, labels after sizes, unit asked when only the
 test('review: words inside part sentences never become settings or commands', () => {
   assert.deepEqual(parts('6 foot by 2 foot almaari side'), [['Almaari Side', 1829, 610, 1]]);   // "almaari" ⊃ "aari"
   assert.deepEqual(parts('back patti 2 foot 10 inch by 4 inch, 3'), [['Back Patti', 864, 102, 3]]);
-  assert.deepEqual(parts('back 4 foot by 3 foot 6 mm ply'), [['Back', 1219, 914, 1]]);
+  assert.deepEqual(parts('back 4 foot by 3 foot 6 mm ply'), [['Back', 1219, 914, 1, 'unclear']]);   // a different ply → ask
   assert.deepEqual(parts('shelf 2 foot by 1 foot, 4 nikalo'), [['Shelf', 610, 305, 4]]);
   assert.deepEqual(parts('shelf 2 foot by 1 foot, grain lock nahi'), [['Shelf', 610, 305, 1]]);
   assert.equal(parseUtterance('shelf ko 2 foot kar do').intent, 'unclear');

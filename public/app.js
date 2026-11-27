@@ -205,12 +205,14 @@ const QUESTIONS = {
   not_understood: 'Samajh nahi aaya. Aise boliye: “shelf do foot by ek foot, chaar piece”.',
   second_side: 'Ek hi naap mila. Dono naap boliye: “do foot by ek foot”.',
   which_part: 'Kaunsa part hatana hai? Part ka naam boliye.',
+  add_or_remove: 'Part jodna hai ya hatana? Ek baar mein ek kaam boliye.',
   empty: 'Kuch suna nahi. Dobara boliye.',
 };
 const ISSUE = {
   unit: 'Inch hai ya cm? Chuniye:', assumed_feet: 'Foot maana hai — sahi hai?', too_big: 'Yeh sheet se bada hai. Jod lagana padega.',
   too_small: 'Bahut chhota naap hai — dobara dekhiye.', qty: 'Kitne piece? Dobara boliye.', no_job: 'Pehle naya kaam banaiye.',
   nothing_to_remove: 'Hatane ke liye kuch nahi hai.', label_not_found: 'Is naam ka part nahi mila.', label_ambiguous: 'Is naam ke kai part hain — list se tap karke badliye.',
+  unclear: 'Kuch aur bhi bola jo samajh nahi aaya (jaise “nahi 5” ya ek aur number). Dobara saaf boliye.', too_many: 'Bahut zyada piece — 600 se kam rakhiye.', unknown: 'Yeh kaam samajh nahi aaya.',
   sheet: 'Sheet ka naap sahi nahi laga.', kerf: 'Kerf 0–10 mm ke beech boliye.', thickness: 'Motai 3–50 mm ke beech boliye.', rate: 'Rate sahi nahi laga.',
 };
 

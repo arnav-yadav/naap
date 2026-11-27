@@ -156,7 +156,7 @@ export function prepare(db, workshopId, jobId, parsed) {
   }
   // "too_big" and "assumed_feet" are shown but don't block: the carpenter can see and decide.
   // A size we couldn't pin down, a missing target, or an out-of-range value blocks confirm.
-  const blocking = new Set(['unit', 'qty', 'too_small', 'too_many', 'unknown', 'no_job', 'nothing_to_remove', 'label_not_found', 'label_ambiguous', 'sheet', 'kerf', 'thickness', 'rate']);
+  const blocking = new Set(['unit', 'qty', 'unclear', 'too_small', 'too_many', 'unknown', 'no_job', 'nothing_to_remove', 'label_not_found', 'label_ambiguous', 'sheet', 'kerf', 'thickness', 'rate']);
   out.ready = out.changes.length > 0 && out.changes.every(c => !c.issues.some(i => blocking.has(i)));
   return out;
 }
