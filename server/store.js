@@ -45,6 +45,7 @@ function tx(db, fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
+export const workshopExists = (db, id) => Boolean(id && db.prepare('SELECT 1 FROM workshops WHERE id = ?').get(String(id)));
 export function ensureWorkshop(db, id) {
   if (id && db.prepare('SELECT 1 FROM workshops WHERE id = ?').get(id)) return id;
   const ws = newId('w');
@@ -53,6 +54,7 @@ export function ensureWorkshop(db, id) {
 }
 
 export function createJob(db, workshopId, { customer = null, title = null } = {}) {
+  if (db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE workshop_id = ?').get(workshopId).n >= 300) throw new StoreError('too_many', 'Too many jobs. Delete some old ones first.', 409);
   const id = newId('j');
   const prev = db.prepare('SELECT * FROM jobs WHERE workshop_id = ? ORDER BY created_at DESC LIMIT 1').get(workshopId);
   // a new job keeps the last job's sheet, thickness, kerf and rates: the same workshop buys the same ply

@@ -36,6 +36,8 @@ function cookies(req) { return Object.fromEntries(String(req.headers.cookie || '
 // No accounts: each phone gets its own private workshop, remembered by a cookie.
 function workshop(req, res) {
   const have = cookies(req)[COOKIE];
+  // a new private workshop per phone; creating one is rate-limited per IP so a script can't fill the database
+  if (!have || !S.workshopExists(db, have)) limit(`ws-new:${ip(req)}`, 60, HOUR);
   const id = S.ensureWorkshop(db, have);
   if (id !== have) {
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
@@ -45,6 +47,12 @@ function workshop(req, res) {
 }
 
 async function body(req, raw = false) {
+  if (!raw) {
+    // JSON only, and same-site when the browser says where it came from
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) throw new S.StoreError('content_type', 'Send JSON.', 415);
+    const origin = req.headers.origin;
+    if (origin) { let ok = false; try { ok = new URL(origin).host === req.headers.host; } catch { /* bad origin */ } if (!ok) throw new S.StoreError('origin', 'Cross-site request refused.', 403); }
+  }
   const chunks = []; let size = 0;
   for await (const c of req) { size += c.length; if (size > MAX_BODY) throw new S.StoreError('too_large', 'Upload too large.', 413); chunks.push(c); }
   const buf = Buffer.concat(chunks);
@@ -129,6 +137,11 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch { return send(res, 400, { error: 'bad_url' }); }
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'same-origin');
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('permissions-policy', 'microphone=(self)');
+  res.setHeader('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
   const route = routes.find(([m, re]) => m === req.method && re.test(url.pathname));
   if (!route) return send(res, 404, { error: 'not_found' });
