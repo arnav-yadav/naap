@@ -1,0 +1,11 @@
+{
+  "name": "Barhai Cut — bol ke kaato",
+  "short_name": "Barhai Cut",
+  "description": "Speak plywood part sizes in Hindi; get the cut plan, sheets needed and cost.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4efe5",
+  "theme_color": "#f4efe5",
+  "lang": "hi",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

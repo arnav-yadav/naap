@@ -1,0 +1,14 @@
+services:
+  barhai-cut:
+    build: .
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      # Optional. Without it: phone mic (browser speech) or typing; the Hindi measurement parser needs no key.
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+    volumes:
+      - barhai-data:/data
+    restart: unless-stopped
+volumes:
+  barhai-data:

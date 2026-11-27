@@ -1,0 +1,113 @@
+// Run: node --test test/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseUtterance } from '../server/parser.js';
+import { readNumber, feetInches, normalize } from '../server/speech.js';
+import { pack, validate, edgeBandMetres } from '../server/pack.js';
+
+const parts = (text) => {
+  const p = parseUtterance(text);
+  assert.equal(p.intent, 'actions', `${text} → ${p.intent} ${p.question || ''}`);
+  return p.actions[0].parts.map(x => [x.label, x.length_mm, x.width_mm, x.qty, ...(x.grain_lock ? ['grain'] : []), ...x.issues]);
+};
+const action = (text) => parseUtterance(text).actions;
+
+test('Hindi numbers and fractions', () => {
+  const n = (s) => readNumber(normalize(s).split(' '), 0)?.value;
+  assert.equal(n('sava do'), 2.25);
+  assert.equal(n('sadhe teen'), 3.5);
+  assert.equal(n('paune teen'), 2.75);
+  assert.equal(n('dhai'), 2.5);
+  assert.equal(n('dedh'), 1.5);
+  assert.equal(n('paanch sau'), 500);
+  assert.equal(n('chaar sau pachaas'), 450);
+  assert.equal(n('do hazaar paanch sau'), 2500);
+  assert.equal(n('बाईस'), 22);
+  assert.equal(n('२४'), 24);
+});
+
+test('spoken parts → millimetres and quantity (spec utterances)', () => {
+  assert.deepEqual(parts('almari ka darwaza do foot chhe inch by chhe foot, do piece'), [['Almari Darwaza', 762, 1829, 2]]);
+  assert.deepEqual(parts('shelf sava do foot by ek foot paanch'), [['Shelf', 686, 305, 5]]);
+  assert.deepEqual(parts('side panel saade teen foot lambai derh foot chaudai do'), [['Side Panel', 1067, 457, 2]]);
+  assert.deepEqual(parts('top dhai foot by paune teen foot ek'), [['Top', 762, 838, 1]]);
+  assert.deepEqual(parts('36 inch by 24 inch teen'), [[null, 914, 610, 3]]);
+  assert.deepEqual(parts('900 by 450 mm chaar'), [[null, 900, 450, 4]]);
+  assert.deepEqual(parts('ek meter by paanch sau mm do'), [[null, 1000, 500, 2]]);
+  assert.deepEqual(parts('drawer front bais inch by saat inch chaar'), [['Drawer Front', 559, 178, 4]]);
+  assert.deepEqual(parts('2 ft 6 in x 6 ft qty 2'), [[null, 762, 1829, 2]]);
+  assert.deepEqual(parts(`2'6" x 6' 2`), [[null, 762, 1829, 2]]);
+  assert.deepEqual(parts('do foot dus inch by chaar foot'), [[null, 864, 1219, 1]]);
+  assert.deepEqual(parts('kitchen shutter sava do foot by saade teen foot, 6 piece, grain seedha'), [['Kitchen Shutter', 686, 1067, 6, 'grain']]);
+  assert.deepEqual(parts('अलमारी का दरवाज़ा दो फुट छह इंच बाय छह फुट दो पीस'), [['अलमारी दरवाज़ा', 762, 1829, 2]]);
+  assert.deepEqual(parts('shelf 600 by 400 mm 12 piece aur side 2 foot by 1 foot 2'), [['Shelf', 600, 400, 12], ['Side', 610, 305, 2]]);
+});
+
+test('unclear sizes are questions, never guesses', () => {
+  assert.deepEqual(parts('teen by paanch'), [[null, 914, 1524, 1, 'assumed_feet']]);   // read back "3 foot by 5 foot?"
+  assert.deepEqual(parts('36 by 24 teen'), [[null, null, null, 3, 'unit']]);           // inch or cm? ask
+  assert.equal(parseUtterance('tel ki tanki').intent, 'unclear');
+  assert.equal(parseUtterance('shelf do foot').question, 'second_side');
+});
+
+test('commands: undo, quantity change, settings, new job', () => {
+  assert.deepEqual(action('pichla hata do'), [{ type: 'remove_last' }]);
+  assert.deepEqual(action('shelf ko paanch se aath kar do'), [{ type: 'set_qty', label: 'Shelf', qty: 8 }]);
+  assert.deepEqual(action('headboard hata do'), [{ type: 'remove_label', label: 'Headboard' }]);
+  assert.deepEqual(action('18 mm ply, 8 by 4 sheet'), [{ type: 'set_thickness', mm: 18 }, { type: 'set_sheet', length_mm: 2440, width_mm: 1220 }]);
+  assert.deepEqual(action('kerf chaar mm'), [{ type: 'set_kerf', mm: 4 }]);
+  assert.deepEqual(action('sheet ka rate do hazaar paanch sau'), [{ type: 'set_rate', rupees: 2500 }]);
+  assert.deepEqual(action('edge banding chahiye'), [{ type: 'edge_band', on: true }]);
+  assert.deepEqual(action('Sharma ji ke liye naya kaam'), [{ type: 'new_job', customer: 'Sharma Ji' }]);
+});
+
+test('feet-inch read-back', () => {
+  assert.equal(feetInches(762), `2' 6"`);
+  assert.equal(feetInches(686), `2' 3"`);
+  assert.equal(feetInches(1829), `6'`);
+  assert.equal(feetInches(178), `7"`);
+});
+
+const SHEET = { length: 2440, width: 1220 };
+const P = (l, w, qty, extra = {}) => ({ id: `${l}x${w}`, label: `${l}x${w}`, length_mm: l, width_mm: w, qty, ...extra });
+
+test('golden: 12 pieces of 600×400 fit one 8×4 sheet with 3 mm kerf; 13 need two', () => {
+  const one = pack([P(600, 400, 12)], SHEET, 3);
+  assert.equal(one.sheets_used, 1);
+  assert.equal(validate(one), null);
+  assert.equal(one.waste_pct, 3.3);
+  assert.equal(pack([P(600, 400, 13)], SHEET, 3).sheets_used, 2);
+});
+
+test('golden: kerf counts between pieces but not at the edge', () => {
+  // 1220 + 3 + 1217 = 2440: exactly fits; 1220 + 3 + 1220 = 2443 does not share the sheet
+  assert.equal(pack([P(1220, 1220, 1), P(1217, 1220, 1)], SHEET, 3).sheets_used, 1);
+  assert.equal(pack([P(1220, 1220, 2)], SHEET, 3).sheets_used, 2);
+  assert.equal(pack([P(2440, 1220, 1)], SHEET, 3).sheets_used, 1, 'a part exactly the sheet size fits');
+});
+
+test('grain-locked parts never rotate; too-big parts are reported, not dropped silently', () => {
+  const plan = pack([P(1000, 2000, 1, { grain_lock: true })], SHEET, 3);
+  assert.equal(plan.sheets_used, 0);
+  assert.equal(plan.too_big.length, 1);
+  const turned = pack([P(1000, 2000, 1)], SHEET, 3);
+  assert.equal(turned.sheets_used, 1);
+  assert.equal(turned.sheets[0].placed[0].turned, true);
+  assert.equal(pack([P(2743, 610, 1)], SHEET, 3).too_big.length, 1, '9 ft does not fit an 8 ft sheet');
+});
+
+test('random wardrobes: every layout valid, never worse than one part per sheet', () => {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let t = 0; t < 200; t++) {
+    const list = Array.from({ length: 1 + Math.floor(rnd() * 8) }, (_, i) => P(100 + Math.floor(rnd() * 2200), 80 + Math.floor(rnd() * 1100), 1 + Math.floor(rnd() * 6), { id: `p${i}`, grain_lock: rnd() < 0.3 }));
+    const plan = pack(list, SHEET, 3);
+    assert.equal(validate(plan), null, JSON.stringify(list));
+    const placed = plan.sheets.reduce((a, s) => a + s.placed.length, 0);
+    assert.equal(placed + plan.too_big.reduce((a, b) => a + list.find(p => p.id === b.id).qty, 0), list.reduce((a, p) => a + p.qty, 0));
+  }
+});
+
+test('edge band metres = perimeter × qty + 5%', () => {
+  assert.equal(edgeBandMetres([{ length_mm: 600, width_mm: 400, qty: 2, edge_band: true }, { length_mm: 1000, width_mm: 1000, qty: 1, edge_band: false }]), 4.2);
+});
