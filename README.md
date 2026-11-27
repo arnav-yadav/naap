@@ -75,6 +75,20 @@ speech (phone mic, or Sarvam saaras when keyed)
   - a 1220 + 3 + 1217 mm row fits exactly; 1220 + 3 + 1220 doesn't.
 - **No accounts:** each phone gets its own private workshop, remembered by a cookie.
 
+## Evaluation
+
+`eval/expected.csv` holds 30 sentences:
+- 22 part sizes, including 8 written after the parser was built;
+- 3 that must make the app ask a question;
+- 5 voice commands.
+
+Run `node eval/run.js`. With a Sarvam key, `node eval/run.js --audio` scores recordings in `eval/audio/`.
+
+| Run | Correct | Unsafe (a wrong size ready to save) |
+|---|---|---|
+| Written sentences, built-in parser | 30/30 | 0 |
+| Recorded voice | *to do* | |
+
 ## What it depends on
 - **Nothing paid is required.** The measurement grammar and the packing are plain code.
 - **Sarvam (optional)** improves speech recognition for accented or noisy Hindi and adds a natural Hindi voice. If it gets costly or stops, the app falls back to the phone's speech recognition, then typing. Nothing else changes.

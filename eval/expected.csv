@@ -1,0 +1,31 @@
+id,text,expect
+S01,almari ka darwaza do foot chhe inch by chhe foot do piece,762x1829x2
+S02,shelf sava do foot by ek foot paanch,686x305x5
+S03,side panel saade teen foot lambai derh foot chaudai do,1067x457x2
+S04,top dhai foot by paune teen foot ek,762x838x1
+S05,36 inch by 24 inch teen,914x610x3
+S06,900 by 450 mm chaar,900x450x4
+S07,ek meter by paanch sau mm do,1000x500x2
+S08,drawer front bais inch by saat inch chaar,559x178x4
+S09,2 ft 6 in x 6 ft qty 2,762x1829x2
+S10,do foot dus inch by chaar foot,864x1219x1
+S11,kitchen shutter sava do foot by saade teen foot 6 piece grain seedha,686x1067x6g
+S12,headboard paanch foot by do foot,1524x610x1
+S13,अलमारी का दरवाज़ा दो फुट छह इंच बाय छह फुट दो पीस,762x1829x2
+S14,shelf 600 by 400 mm 12 piece aur side 2 foot by 1 foot 2,600x400x12;610x305x2
+S15,loft door teen foot by dedh foot chaar piece,914x457x4
+S16,bed side table top dedh foot by sava ek foot do,457x381x2
+S17,wardrobe back saat foot by teen foot ek,2134x914x1
+S18,kitchen base side paune teen foot by do foot chaar,838x610x4
+S19,tv unit top paanch foot by sava ek foot ek,1524x381x1
+S20,drawer side 18 inch by 6 inch aath,457x152x8
+S21,shoe rack shelf dhai foot by ek foot teen,762x305x3
+S22,mirror back 4 foot by 2 foot ek piece,1219x610x1
+S23,36 by 24 teen,ASK
+S24,tel ki tanki,ASK
+S25,shelf do foot,ASK
+S26,pichla hata do,CMD:remove_last
+S27,shelf ko paanch se aath kar do,CMD:set_qty
+S28,18 mm ply 8 by 4 sheet,CMD:set_thickness+set_sheet
+S29,kerf chaar mm,CMD:set_kerf
+S30,sheet ka rate do hazaar paanch sau,CMD:set_rate
