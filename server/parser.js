@@ -211,6 +211,8 @@ function readParts(tokens, lastLabel) {
     if (!q) { const q2 = readQty(tokens, j); if (q2) { q = q2; j = q2.next; } }
     while (tokens[j] === ',') j++;
     let qty = 1;
+    // "ek bahut lamba shelf … 3 piece": a leading "ek" is the article "a", not a count
+    if (q && leadQty && leadQty.value === 1 && /^(ek|a|an|one|एक)$/u.test(labelTokens[0] ?? '')) leadQty = null;
     if (q && leadQty && q.qty !== leadQty.value) issues.push('qty');                     // "4 shelf … 2": which count?
     if (q) qty = q.qty; else if (leadQty) qty = leadQty.value;
     // numbers left inside the label ("twenty shelf …" misheard, "2 foot 6 aur aadha …") → ask

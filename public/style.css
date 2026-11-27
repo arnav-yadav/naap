@@ -105,7 +105,7 @@ svg .grain { stroke: var(--p-ink); stroke-width: 5; opacity: .55; fill: none; }
 svg .piece { stroke: var(--cut); stroke-width: 1.2; }
 svg .plabel { font: 700 11px var(--text); fill: var(--p-ink); }
 svg .pdim { font: 600 9.5px var(--mono); fill: var(--p-ink); }
-svg .offcut { fill: url(#hatch); stroke: var(--ink-2); stroke-width: 4; stroke-dasharray: 18 12; }
+svg .offcut { stroke: var(--ink-2); stroke-width: 4; stroke-dasharray: 18 12; }
 svg .offcut-t { font: 700 68px var(--mono); fill: var(--ink-2); }
 
 /* parts list */
@@ -136,7 +136,7 @@ svg .offcut-t { font: 700 68px var(--mono); fill: var(--ink-2); }
 
 /* confirm sheet */
 .sheet-wrap { position: fixed; inset: 0; background: rgba(20, 18, 15, .45); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-.sheet { width: min(560px, 100%); max-height: 92vh; overflow: auto; background: var(--surface); border-radius: 14px 14px 0 0; padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); animation: up .32s cubic-bezier(.2, .8, .2, 1); }
+.sheet { width: min(560px, 100%); max-height: 92vh; max-height: 92dvh; scroll-padding-bottom: 80px; overflow: auto; background: var(--surface); border-radius: 14px 14px 0 0; padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); animation: up .32s cubic-bezier(.2, .8, .2, 1); }
 .sheet:focus { outline: none; }
 @keyframes up { from { transform: translateY(30px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
@@ -186,3 +186,13 @@ svg .offcut-t { font: 700 68px var(--mono); fill: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) { .summary .big.bump { animation: none; } }
 .deva { font-family: 'Noto Sans Devanagari', var(--text); }
 .home-mic-note { padding: 8px 20px 0; color: var(--ink-2); font-size: 14px; }
+
+/* UI audit fixes */
+html, body { overflow-x: hidden; }
+.part .t { overflow: hidden; } .part b, .job b { overflow-wrap: anywhere; word-break: break-word; }
+.two > *, .three > * { min-width: 0; } .field input { width: 100%; min-width: 0; border-color: var(--ink-3); }
+.speakbar input::placeholder { color: var(--ink-2); }
+.speakbar input:focus { outline: 3px solid var(--pencil); outline-offset: 2px; }
+.alert b { color: var(--ink); }
+.chip.add { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+svg .piece { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
