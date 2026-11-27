@@ -115,5 +115,42 @@ test('edge band metres = perimeter × qty + 5%', () => {
 test('offcut: the full strip left after the pieces (one straight cut), not a fragment', () => {
   const plan = pack([P(864, 533, 4)], SHEET, 3);
   // 2 × 864 + 3 = 1731 used along the length → right strip 2440 − 1731 − 3 = 706 × 1220
-  assert.deepEqual(plan.offcut, { length: 1220, width: 706 });
+  assert.deepEqual([plan.offcut.length, plan.offcut.width, plan.offcut.x, plan.offcut.y], [1220, 706, 1734, 0]);
+});
+
+test('review: feet then a bare number is inches only when more follows; else the quantity (with an inch offer)', () => {
+  assert.deepEqual(parts('side 6 foot by 1 foot 10, 2'), [['Side', 1829, 559, 2, 'assumed_inch']]);
+  assert.deepEqual(parts('paanch foot chhe by do foot'), [[null, 1676, 610, 1, 'assumed_inch']]);
+  const p = parseUtterance('top 3 foot by 2 foot 6').actions[0].parts[0];
+  assert.deepEqual([p.length_mm, p.width_mm, p.qty, p.maybe_inch], [914, 610, 6, 6]);
+  assert.deepEqual(parts('shelf sava do foot by ek foot paanch'), [['Shelf', 686, 305, 5]]);
+});
+
+test('review: counts before labels, labels after sizes, unit asked when only the first side has one', () => {
+  assert.deepEqual(parts('4 shelf 2 foot by 1 foot'), [['Shelf', 610, 305, 4]]);
+  assert.deepEqual(parts('chaar shelf do foot by ek foot'), [['Shelf', 610, 305, 4]]);
+  assert.deepEqual(parts('shelf do foot by ek foot, 2 side panel 6 foot by 2 foot'), [['Shelf', 610, 305, 1], ['Side Panel', 1829, 610, 2]]);
+  assert.deepEqual(parts('6 foot by 2 foot almaari side'), [['Almaari Side', 1829, 610, 1]]);
+  assert.deepEqual(parts('side 1 foot by 8'), [['Side', 305, 2438, 1, 'unit']]);
+  assert.deepEqual(parts('do by ek foot'), [[null, 610, 305, 1]]);
+});
+
+test('review: words inside part sentences never become settings or commands', () => {
+  assert.deepEqual(parts('6 foot by 2 foot almaari side'), [['Almaari Side', 1829, 610, 1]]);   // "almaari" ⊃ "aari"
+  assert.deepEqual(parts('back patti 2 foot 10 inch by 4 inch, 3'), [['Back Patti', 864, 102, 3]]);
+  assert.deepEqual(parts('back 4 foot by 3 foot 6 mm ply'), [['Back', 1219, 914, 1]]);
+  assert.deepEqual(parts('shelf 2 foot by 1 foot, 4 nikalo'), [['Shelf', 610, 305, 4]]);
+  assert.deepEqual(parts('shelf 2 foot by 1 foot, grain lock nahi'), [['Shelf', 610, 305, 1]]);
+  assert.equal(parseUtterance('shelf ko 2 foot kar do').intent, 'unclear');
+  assert.equal(parseUtterance('shelf ki lambai teen foot kar do').intent, 'unclear');
+  assert.deepEqual(action('patti hata do'), [{ type: 'edge_band', on: false }]);
+  assert.deepEqual(action('dono taraf patti lagao'), [{ type: 'edge_band', on: true }]);
+  assert.deepEqual(action('rate 3200 aur patti rate 20'), [{ type: 'set_rate', rupees: 3200 }, { type: 'set_band_rate', rupees: 20 }]);
+});
+
+test('review: a forged huge quantity cannot freeze the packer', () => {
+  const t0 = Date.now();
+  const plan = pack([P(300, 200, 50000)], SHEET, 3);
+  assert.ok(Date.now() - t0 < 5000);
+  assert.ok(plan.pieces <= 800);
 });

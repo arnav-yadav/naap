@@ -100,22 +100,39 @@ export function prepare(db, workshopId, jobId, parsed) {
   const parts = job ? jobParts(db, job.id) : [];
   const out = { intent: parsed.intent, question: parsed.question ?? null, changes: [], ready: false };
   if (parsed.intent !== 'actions') return out;
-  for (const a of parsed.actions) {
+  for (const a of (Array.isArray(parsed.actions) ? parsed.actions : []).slice(0, 20)) {
+    if (!a || typeof a !== 'object') continue;
     const c = { ...a, issues: [] };
     if (a.type === 'new_job') { out.changes.push(c); continue; }
     if (!job) { c.issues.push('no_job'); out.changes.push(c); continue; }
     if (a.type === 'add_parts') {
-      c.parts = a.parts.map(p => {
-        const issues = [...p.issues];
+      // never trust the phone: re-check every number (the card may have been edited, or the request forged)
+      const list = Array.isArray(a.parts) ? a.parts.slice(0, 50) : [];
+      if (!list.length) c.issues.push('unit');
+      const existing = parts.reduce((s, p) => s + p.qty, 0);
+      c.parts = list.map(raw => {
+        const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+        const p = { label: typeof raw.label === 'string' ? raw.label.slice(0, 40) : null, length_mm: num(raw.length_mm), width_mm: num(raw.width_mm),
+          qty: num(raw.qty), grain_lock: Boolean(raw.grain_lock), heard: typeof raw.heard === 'string' ? raw.heard : null,
+          raw: raw.raw && typeof raw.raw === 'object' ? { a: num(raw.raw.a), b: num(raw.raw.b) } : { a: null, b: null },
+          ...(Number.isInteger(raw.maybe_inch) ? { maybe_inch: raw.maybe_inch } : {}) };
+        const issues = (Array.isArray(raw.issues) ? raw.issues : []).filter(i => typeof i === 'string').slice(0, 10);
+        const okLen = (v) => Number.isFinite(v) && v >= 20 && v <= 5000;
+        if (p.length_mm == null || p.width_mm == null) issues.push('unit');
+        else if (!okLen(p.length_mm) || !okLen(p.width_mm)) issues.push('too_small');
+        if (!Number.isInteger(p.qty) || p.qty < 1 || p.qty > 200) issues.push('qty');
+        if (okLen(p.length_mm)) p.length_mm = Math.round(p.length_mm);
+        if (okLen(p.width_mm)) p.width_mm = Math.round(p.width_mm);
         const L = Math.max(p.length_mm ?? 0, p.width_mm ?? 0), W = Math.min(p.length_mm ?? 0, p.width_mm ?? 0);
         if (p.length_mm != null && p.width_mm != null) {
           if (p.length_mm < 20 || p.width_mm < 20) issues.push('too_small');
           const fits = p.grain_lock ? p.length_mm <= job.sheet_length && p.width_mm <= job.sheet_width : L <= job.sheet_length && W <= job.sheet_width;
           if (!fits) issues.push('too_big');
         }
-        return { ...p, issues };
+        return { ...p, issues: [...new Set(issues)] };
       });
-      c.issues = [...new Set(c.parts.flatMap(p => p.issues))];
+      if (existing + c.parts.reduce((s, p) => s + (Number.isInteger(p.qty) ? p.qty : 0), 0) > 600) c.issues.push('too_many');
+      c.issues = [...new Set([...c.issues, ...c.parts.flatMap(p => p.issues)])];
     }
     if (a.type === 'remove_last') {
       const last = parts[parts.length - 1];
@@ -128,15 +145,18 @@ export function prepare(db, workshopId, jobId, parsed) {
       else c.target = summary(hits[0]);
       if (a.type === 'set_qty' && (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 200)) c.issues.push('qty');
     }
-    if (a.type === 'set_sheet' && (a.length_mm < 300 || a.width_mm < 300 || a.length_mm > 3700)) c.issues.push('sheet');
-    if (a.type === 'set_kerf' && !(a.mm >= 0 && a.mm <= 10)) c.issues.push('kerf');
-    if (a.type === 'set_thickness' && !(a.mm >= 3 && a.mm <= 50)) c.issues.push('thickness');
-    if ((a.type === 'set_rate' || a.type === 'set_band_rate') && !(a.rupees > 0 && a.rupees <= 50000)) c.issues.push('rate');
+    if (a.type === 'set_sheet') { c.length_mm = Number(a.length_mm); c.width_mm = Number(a.width_mm); if (!(c.length_mm >= 300 && c.length_mm <= 3700 && c.width_mm >= 300 && c.width_mm <= c.length_mm)) c.issues.push('sheet'); }
+    if (a.type === 'set_kerf') { c.mm = Number(a.mm); if (!(c.mm >= 0 && c.mm <= 10)) c.issues.push('kerf'); }
+    if (a.type === 'set_thickness') { c.mm = Number(a.mm); if (!(c.mm >= 3 && c.mm <= 50)) c.issues.push('thickness'); }
+    if (a.type === 'set_rate' || a.type === 'set_band_rate') { c.rupees = Number(a.rupees); if (!(c.rupees > 0 && c.rupees <= 50000)) c.issues.push('rate'); }
+    if (a.type === 'set_qty') c.qty = Number(a.qty);
+    if (a.type === 'edge_band') c.on = Boolean(a.on);
+    if (!['new_job', 'add_parts', 'remove_last', 'remove_label', 'set_qty', 'set_sheet', 'set_thickness', 'set_kerf', 'set_rate', 'set_band_rate', 'edge_band'].includes(a.type)) c.issues.push('unknown');
     out.changes.push(c);
   }
   // "too_big" and "assumed_feet" are shown but don't block: the carpenter can see and decide.
   // A size we couldn't pin down, a missing target, or an out-of-range value blocks confirm.
-  const blocking = new Set(['unit', 'qty', 'too_small', 'no_job', 'nothing_to_remove', 'label_not_found', 'label_ambiguous', 'sheet', 'kerf', 'thickness', 'rate']);
+  const blocking = new Set(['unit', 'qty', 'too_small', 'too_many', 'unknown', 'no_job', 'nothing_to_remove', 'label_not_found', 'label_ambiguous', 'sheet', 'kerf', 'thickness', 'rate']);
   out.ready = out.changes.length > 0 && out.changes.every(c => !c.issues.some(i => blocking.has(i)));
   return out;
 }

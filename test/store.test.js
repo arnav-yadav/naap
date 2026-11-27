@@ -96,3 +96,17 @@ test('editing a part validates ranges', () => {
   assert.equal(v.parts[0].qty, 6);
   assert.ok(v.edge_band_m > 0);
 });
+
+test('review: the server re-checks forged part values and setting values', () => {
+  const t = setup();
+  const forge = (parts) => S.prepare(t.db, t.ws, t.job, { intent: 'actions', actions: [{ type: 'add_parts', parts }] });
+  assert.equal(forge([{ label: 'x', length_mm: 600, width_mm: 400, qty: -5 }]).ready, false);
+  assert.equal(forge([{ label: 'x', length_mm: 600, width_mm: 400, qty: 2.5 }]).ready, false);
+  assert.equal(forge([{ label: 'x', length_mm: 'abc', width_mm: 400, qty: 1 }]).ready, false);
+  assert.equal(forge([{ label: 'x', length_mm: null, width_mm: 400, qty: 1 }]).ready, false);
+  assert.equal(forge([{ label: 'x', length_mm: 600, width_mm: 400, qty: 200 }, { label: 'y', length_mm: 600, width_mm: 400, qty: 200 }, { label: 'z', length_mm: 600, width_mm: 400, qty: 201 }]).ready, false);
+  assert.equal(forge([{ label: 'x', length_mm: 600, width_mm: 400, qty: 2 }]).ready, true, 'missing issues array is fine');
+  const sheet = S.prepare(t.db, t.ws, t.job, { intent: 'actions', actions: [{ type: 'set_sheet', length_mm: 2440, width_mm: 99999 }] });
+  assert.equal(sheet.ready, false);
+  assert.equal(S.prepare(t.db, t.ws, t.job, { intent: 'actions', actions: [{ type: 'drop_tables' }] }).ready, false);
+});

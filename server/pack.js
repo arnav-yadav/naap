@@ -7,11 +7,13 @@ export function pack(parts, sheet, kerf = 3) {
   const L = sheet.length, W = sheet.width;
   const pieces = [];
   const tooBig = [];
+  const MAX_PIECES = 800;   // a job is capped at 600 pieces; this guards the server against anything larger
   for (const p of parts) {
     for (let n = 0; n < (p.qty || 0); n++) {
       const fitsAsIs = p.length_mm <= L && p.width_mm <= W;
       const fitsTurned = !p.grain_lock && p.width_mm <= L && p.length_mm <= W;
-      if (!fitsAsIs && !fitsTurned) { if (n === 0) tooBig.push({ id: p.id, label: p.label, length_mm: p.length_mm, width_mm: p.width_mm }); continue; }
+      if (!fitsAsIs && !fitsTurned) { if (n === 0) tooBig.push({ id: p.id, label: p.label, length_mm: p.length_mm, width_mm: p.width_mm, qty: p.qty }); continue; }
+      if (pieces.length >= MAX_PIECES) break;
       pieces.push({ part_id: p.id, label: p.label, l: p.length_mm, w: p.width_mm, grain: Boolean(p.grain_lock), n: n + 1, of: p.qty });
     }
   }
@@ -101,7 +103,7 @@ function summarize(sheets, L, W, kerf, pieceCount, tooBig) {
   let offcut = { w: 0, h: 0 };
   if (last && last.placed.length) {
     const maxX = Math.max(...last.placed.map(p => p.x + p.w)), maxY = Math.max(...last.placed.map(p => p.y + p.h));
-    const right = { w: L - maxX - kerf, h: W }, below = { w: L, h: W - maxY - kerf };
+    const right = { x: maxX + kerf, y: 0, w: L - maxX - kerf, h: W }, below = { x: 0, y: maxY + kerf, w: L, h: W - maxY - kerf };
     const inner = last.free.reduce((m, r) => (r.w * r.h > m.w * m.h ? r : m), { w: 0, h: 0 });
     offcut = [right, below, inner].filter(r => r.w > 0 && r.h > 0).reduce((m, r) => (r.w * r.h > m.w * m.h ? r : m), { w: 0, h: 0 });
   }
@@ -111,7 +113,7 @@ function summarize(sheets, L, W, kerf, pieceCount, tooBig) {
     sheets_used: sheets.length,
     pieces: pieceCount,
     waste_pct: sheets.length ? round1(100 * (1 - used / (sheets.length * sheetArea))) : 0,
-    offcut: offcut.w > 0 ? { length: Math.round(Math.max(offcut.w, offcut.h)), width: Math.round(Math.min(offcut.w, offcut.h)) } : null,
+    offcut: offcut.w > 0 ? { length: Math.round(Math.max(offcut.w, offcut.h)), width: Math.round(Math.min(offcut.w, offcut.h)), sheet: sheets.length, x: offcut.x, y: offcut.y, w: offcut.w, h: offcut.h } : null,
     too_big: tooBig,
   };
 }

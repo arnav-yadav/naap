@@ -31,7 +31,8 @@ function limit(key, max, ms) {
 }
 const HOUR = 3600_000;
 
-function cookies(req) { return Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(([k]) => k).map(([k, v]) => [k, decodeURIComponent(v || '')])); }
+const safeDecode = (v) => { try { return decodeURIComponent(v || ''); } catch { return ''; } };   // one bad cookie must not break every request
+function cookies(req) { return Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(([k]) => k).map(([k, v]) => [k, safeDecode(v)])); }
 // No accounts: each phone gets its own private workshop, remembered by a cookie.
 function workshop(req, res) {
   const have = cookies(req)[COOKIE];
@@ -79,9 +80,8 @@ const routes = [
     limit(`parse:${ip(req)}`, 600, HOUR);
     const b = await body(req);
     const text = String(b.text ?? '').slice(0, 600);
-    const jobId = b.job_id || null;
-    const last = jobId ? S.jobParts(db, jobId).at(-1) : null;
-    const parsed = parseUtterance(text, { lastLabel: null, lastPart: last });
+    const jobId = b.job_id ? S.getJob(db, ws, b.job_id).id : null;   // only your own jobs
+    const parsed = parseUtterance(text);
     return { text, parsed, proposal: S.prepare(db, ws, jobId, parsed) };
   }],
   // confirm: the server re-checks the (possibly edited) actions before writing
@@ -100,7 +100,7 @@ const routes = [
     limit(`stt:${ws}`, 120, HOUR); limit(`stt-ip:${ip(req)}`, 300, HOUR);
     const audio = await body(req, true);
     const jobId = new URL(req.url, 'http://x').searchParams.get('job');
-    const labels = jobId ? S.jobParts(db, jobId).map(p => p.label).filter(Boolean) : [];
+    const labels = jobId ? S.jobParts(db, S.getJob(db, ws, jobId).id).map(p => p.label).filter(Boolean) : [];
     return transcribe(audio, String(req.headers['content-type'] || 'audio/webm'), labels);
   }],
   ['POST', /^\/api\/tts$/, async (req, res) => {

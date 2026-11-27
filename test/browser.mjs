@@ -18,8 +18,9 @@ try {
   await c.navigate(BASE);
   await c.wait('Boolean(document.querySelector("[data-action=sample]"))');
   check('home opens without any key', true);
+  check('mic is on the home screen', await c.evaluate('Boolean(document.querySelector(".speakbar .mic"))'));
   await c.click('[data-action=new-job]');
-  await c.wait('Boolean(document.querySelector(".speakbar"))');
+  await c.wait('Boolean(document.querySelector(".summary"))');
   check('new job shows example sentences', (await c.evaluate('document.querySelectorAll(".say-chips button").length')) === 3);
 
   await type(c, 'almari ka darwaza do foot chhe inch by chhe foot, do piece');
@@ -29,10 +30,10 @@ try {
   check('confirm draws the cut plan: two 2\'6" doors side by side are 5 ft > 4 ft, so 2 sheets', (await sheets(c)) === 2);
 
   await type(c, '36 by 24 teen');
-  check('unclear unit asks and blocks confirm', /Inch hai ya cm/.test(await c.text('.sheet')) && await c.evaluate('document.querySelector("[data-action=confirm]").disabled'));
+  check('unclear unit asks and blocks confirm', /Inch hai ya cm/.test(await c.text('.sheet')) && !(await c.evaluate('Boolean(document.querySelector("[data-action=confirm]"))')) && /Pehle unit chuniye/.test(await c.text('.sheet')));
   await c.evaluate('document.querySelector("[data-action=unit][data-unit=in]").click()');
   await sleep(150);
-  check('choosing inch converts and enables confirm', /914 × 610 mm/.test(await c.text('.sheet .change')) && !(await c.evaluate('document.querySelector("[data-action=confirm]").disabled')));
+  check('choosing inch converts and enables confirm', /914 × 610 mm/.test(await c.text('.sheet .change')) && await c.evaluate('Boolean(document.querySelector("[data-action=confirm]"))'));
   await c.click('[data-action=confirm]');
   await c.wait('document.querySelectorAll(".part").length === 2');
   check('second part added', true);

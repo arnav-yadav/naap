@@ -87,8 +87,18 @@ function renderHome() {
     <li>“almari ka darwaza do foot chhe inch by chhe foot, do piece”</li>
     <li>“side panel saade teen foot by derh foot, do”</li>
     <li>“900 by 450 mm chaar” · “pichla hata do” · “shelf ko aath kar do”</li>
-    <li>“18 mm ply, 8 by 4 sheet” · “sheet ka rate teen hazaar do sau”</li></ul></div>`;
+    <li>“18 mm ply, 8 by 4 sheet” · “sheet ka rate teen hazaar do sau”</li></ul></div>
+  <p class="home-mic-note">Seedha laal mic dabaiye — naya kaam apne aap ban jaayega.</p>
+  ${speakBar()}`;
 }
+
+// speaking or typing from the home screen starts a new job first
+async function ensureJob() {
+  if (S.job) return true;
+  try { const { id } = await api('/api/jobs', { method: 'POST', body: {} }); history.replaceState(null, '', `#job/${id}`); await openJob(id); return true; }
+  catch (e) { toast(e.message, 'bad'); return false; }
+}
+const rerender = () => (S.job ? renderJob() : renderHome());
 
 // ---------- job ----------
 function renderJob() {
@@ -102,25 +112,25 @@ function renderJob() {
   </header>
   <section class="summary" aria-live="polite">
     <div class="big">${plan.sheets_used}</div>
-    <div class="unit">${plan.sheets_used === 1 ? 'sheet' : 'sheet'} lagengi<small>${feetInches(job.sheet_length)} × ${feetInches(job.sheet_width)} · ${job.thickness} mm ply</small></div>
+    <div class="unit">sheet lagengi · <span class="deva">शीट</span><small>${feetInches(job.sheet_length)} × ${feetInches(job.sheet_width)} · ${job.thickness} mm ply</small></div>
   </section>
   <div class="stats">
-    <div class="stat ${plan.waste_pct > 30 ? 'warn' : ''}"><small>Bekaar</small><b>${plan.sheets_used ? `${plan.waste_pct}%` : '—'}</b></div>
-    <div class="stat"><small>Kharcha</small><b>${cost.total != null ? rupee(cost.total) : job.sheet_rate ? rupee(0) : '<span style="font-size:14px;font-weight:600">Rate boliye</span>'}</b></div>
+    <div class="stat primary"><small>Kharcha · <span class="deva">खर्चा</span></small><b>${cost.total != null ? rupee(cost.total) : job.sheet_rate ? rupee(0) : '<span style="font-size:14px;font-weight:600">Rate boliye</span>'}</b></div>
+    <div class="stat ${plan.waste_pct > 30 ? 'warn' : ''}"><small>Bekaar · <span class="deva">बेकार</span></small><b>${plan.sheets_used ? `${plan.waste_pct}%` : '—'}</b></div>
     <div class="stat"><small>Piece</small><b>${pieces}</b></div>
   </div>
   <div class="specs">
     <button class="chip" data-action="job-settings">${job.sheet_rate ? `${rupee(job.sheet_rate)} / sheet` : 'Sheet ka rate'}</button>
     <button class="chip" data-action="job-settings">Kerf ${job.kerf} mm</button>
     ${edge_band_m ? `<button class="chip" data-action="job-settings">Patti ${edge_band_m} m${cost.band != null ? ` · ${rupee(cost.band)}` : ''}</button>` : ''}
-    <button class="chip add" data-action="job-settings">Badlo</button>
+    <button class="chip add" data-action="job-settings">Rate / kerf badlo</button>
   </div>
   ${plan.too_big.length ? `<div class="alert"><span><b>Sheet se bada:</b> ${plan.too_big.map(p => `${esc(p.label || 'part')} ${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}`).join(', ')}. Jod lagana padega ya badi sheet.</span></div>` : ''}
   ${plan.sheets.length ? `<div class="sheets">${plan.sheets.map(sh => sheetSvg(sh, plan, parts)).join('')}</div>` : ''}
   ${plan.offcut && plan.sheets_used ? `<p class="note" style="padding:8px 20px 0">Aakhri sheet mein bacha tukda: <span class="mono">${feetInches(plan.offcut.length)} × ${feetInches(plan.offcut.width)}</span> — agle kaam mein lagaiye.</p>` : ''}
   <h2 class="sec">Parts<small>${parts.length ? `${parts.length} line` : ''}</small></h2>
-  ${parts.length ? `<ul class="parts">${parts.map(p => `<li><button class="part" data-action="edit-part" data-id="${p.id}">
-      <span class="sw" style="background:${colorFor(p.label, parts)}"></span>
+  ${parts.length ? `<ul class="parts">${parts.map((p, i) => `<li><button class="part" data-action="edit-part" data-id="${p.id}">
+      <span class="num">${i + 1}</span><span class="sw" style="background:${colorFor(p.label, parts)}"></span>
       <span class="t"><b>${esc(p.label || 'Part')}${p.grain_lock ? '<span class="tag">grain</span>' : ''}${p.edge_band ? '<span class="tag">patti</span>' : ''}</b>
         <span class="ft">${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}</span><small>${p.length_mm} × ${p.width_mm} mm</small></span>
       <span class="q">${p.qty}<small> pc</small></span></button></li>`).join('')}</ul>`
@@ -137,36 +147,46 @@ function speakBar() {
   </div>${S.rec?.live ? `<div class="heard-live"><small>Sun raha hoon…</small>${esc(S.rec.live)}</div>` : ''}`;
 }
 
-// The cut plan drawn to scale on a mm grid. Labels sit inside pieces when they fit.
+// The cut plan drawn to scale on a mm grid: sheet size on the edges, every piece labelled or numbered
+// (numbers match the parts list), grain arrows on grain-locked pieces, the reusable offcut hatched.
 function sheetSvg(sh, plan, parts) {
-  const L = plan.sheet.length, W = plan.sheet.width, pad = 0;
+  const L = plan.sheet.length, W = plan.sheet.width, M = 100;
+  const num = new Map(parts.map((p, i) => [p.id, i + 1]));
   const grid = [];
-  for (let x = 305; x < L; x += 305) grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${W}" stroke="var(--grid)" stroke-width="2"/>`);
-  for (let y = 305; y < W; y += 305) grid.push(`<line x1="0" y1="${y}" x2="${L}" y2="${y}" stroke="var(--grid)" stroke-width="2"/>`);
+  for (let x = 305; x < L; x += 305) grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${W}" stroke="var(--grid)" stroke-width="3"/>`);
+  for (let y = 305; y < W; y += 305) grid.push(`<line x1="0" y1="${y}" x2="${L}" y2="${y}" stroke="var(--grid)" stroke-width="3"/>`);
   const pcs = sh.placed.map(p => {
     const fill = colorFor(p.label, parts);
-    // text sized to the piece (the drawing is in mm, so ~110 units ≈ 16px on a phone)
     const label = (p.label || 'Part').slice(0, 16);
     const vertical = p.h > p.w * 1.6 && p.w < 260;
     const span = vertical ? p.h : p.w, across = vertical ? p.w : p.h;
     const fs = Math.max(0, Math.min(120, across * 0.34, span / (label.length * 0.62)));
     const dims = `${feetInches(p.turned ? p.h : p.w)} × ${feetInches(p.turned ? p.w : p.h)}`;
-    const fd = Math.min(fs * 0.8, span / (dims.length * 0.62));
-    const showDims = across > fs * 2.7 && fd >= 62;
+    const fd = Math.min(Math.max(fs * 0.8, 60), span / (dims.length * 0.6));
+    const showLabel = fs >= 48, showDims = across > (showLabel ? fs * 2.7 : fd * 1.4) && fd >= 56;
     const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
     const rot = vertical ? ` transform="rotate(-90 ${cx} ${cy})"` : '';
-    return `<g><rect class="piece" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${fill}" vector-effect="non-scaling-stroke"/>
-      ${fs >= 48 ? `<text class="plabel" x="${cx}" y="${cy - (showDims ? fs * 0.55 : 0)}"${rot} text-anchor="middle" dominant-baseline="middle" style="font-size:${fs}px">${esc(label)}</text>` : ''}
-      ${showDims ? `<text class="pdim" x="${cx}" y="${cy + fs * 0.6}"${rot} text-anchor="middle" dominant-baseline="middle" style="font-size:${fd}px">${esc(dims)}</text>` : ''}</g>`;
+    const n = num.get(p.part_id) ?? '';
+    // too small for words: a numbered badge that matches the parts list
+    const badge = !showLabel && Math.min(p.w, p.h) >= 60 ? `<circle class="badge" cx="${cx}" cy="${cy}" r="${Math.min(44, Math.min(p.w, p.h) / 2 - 6)}"/><text class="badge-t" x="${cx}" y="${cy + 2}" text-anchor="middle" dominant-baseline="middle" style="font-size:${Math.min(52, Math.min(p.w, p.h) * 0.55)}px">${n}</text>` : '';
+    // grain arrow along the piece's length (grain runs along the sheet's 8 ft side)
+    const grain = parts.find(x => x.id === p.part_id)?.grain_lock && p.w > 240 ? `<path class="grain" d="M${p.x + 30} ${p.y + p.h - 26} h${Math.min(200, p.w - 60)} m-22 -14 l22 14 l-22 14"/>` : '';
+    return `<g><rect class="piece" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${fill}"/>${grain}
+      ${showLabel ? `<text class="plabel" x="${cx}" y="${cy - (showDims ? fs * 0.55 : 0)}"${rot} text-anchor="middle" dominant-baseline="middle" style="font-size:${fs}px">${n ? `${n} · ` : ''}${esc(label)}</text>` : badge}
+      ${showLabel && showDims ? `<text class="pdim" x="${cx}" y="${cy + fs * 0.6}"${rot} text-anchor="middle" dominant-baseline="middle" style="font-size:${fd}px">${esc(dims)}</text>` : ''}</g>`;
   }).join('');
-  const off = '';
-  const used = sh.placed.length;
-  const labels = [...new Set(sh.placed.map(p => p.label || 'Part'))];
-  return `<article class="sheet-card"><header>Sheet ${sh.index}<small>${used} piece · ${sh.used_pct}% bhari</small></header>
-    <svg viewBox="${-pad} ${-pad} ${L + 2 * pad} ${W + 2 * pad}" role="img" aria-label="Sheet ${sh.index}: ${labels.map(esc).join(', ')}">
-      <rect class="board" x="0" y="0" width="${L}" height="${W}" stroke-width="3"/>${grid.join('')}${pcs}${off}
+  const off = plan.offcut && plan.offcut.sheet === sh.index && plan.offcut.w > 150 && plan.offcut.h > 150
+    ? `<rect class="offcut" x="${plan.offcut.x}" y="${plan.offcut.y}" width="${plan.offcut.w}" height="${plan.offcut.h}"/>
+       <text class="offcut-t" x="${plan.offcut.x + plan.offcut.w / 2}" y="${plan.offcut.y + plan.offcut.h / 2}" text-anchor="middle" dominant-baseline="middle"${plan.offcut.h > plan.offcut.w * 1.5 ? ` transform="rotate(-90 ${plan.offcut.x + plan.offcut.w / 2} ${plan.offcut.y + plan.offcut.h / 2})"` : ''}>bacha ${feetInches(Math.max(plan.offcut.w, plan.offcut.h))} × ${feetInches(Math.min(plan.offcut.w, plan.offcut.h))}</text>` : '';
+  const labels = [...new Set(sh.placed.map(p => p.part_id))].map(id => parts.find(x => x.id === id)).filter(Boolean);
+  return `<article class="sheet-card"><header>Sheet ${sh.index}<small>${sh.placed.length} piece · ${sh.used_pct}% bhari</small></header>
+    <svg viewBox="${-M} ${-M} ${L + M} ${W + M}" role="img" aria-label="Sheet ${sh.index}: ${labels.map(p => esc(p.label || 'Part')).join(', ')}">
+      <defs><pattern id="hatch" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="40" stroke="var(--grid-strong)" stroke-width="8"/></pattern></defs>
+      <text class="dimtxt" x="${L / 2}" y="${-28}" text-anchor="middle">${feetInches(L)} (${L} mm)</text>
+      <text class="dimtxt" x="${-28}" y="${W / 2}" text-anchor="middle" transform="rotate(-90 ${-28} ${W / 2})">${feetInches(W)}</text>
+      <rect class="board" x="0" y="0" width="${L}" height="${W}" stroke-width="4"/>${grid.join('')}${pcs}${off}
     </svg>
-    <div class="legend">${labels.map(l => `<span><i style="background:${colorFor(l === 'Part' ? null : l, parts)}"></i>${esc(l)}</span>`).join('')}</div></article>`;
+    <div class="legend">${labels.map(p => `<span><span class="num">${num.get(p.id)}</span> <i style="background:${colorFor(p.label, parts)}"></i>${esc(p.label || 'Part')}</span>`).join('')}</div></article>`;
 }
 
 // ---------- speak / type → understand → card ----------
@@ -195,6 +215,7 @@ const ISSUE = {
 };
 
 function renderCard() {
+  document.getElementById('toast').className = '';   // never leave an old toast over a new question
   const P = S.proposal;
   const sheet = document.getElementById('sheet');
   if (!P) { sheet.hidden = true; sheet.innerHTML = ''; return; }
@@ -209,7 +230,7 @@ function renderCard() {
     ${body}
     <div class="actions" ${actionable ? '' : 'style="grid-template-columns:1fr"'}>
       <button class="btn" data-action="close">${actionable ? 'Nahin' : 'Theek hai'}</button>
-      ${actionable ? `<button class="btn primary" data-action="confirm" ${pr.ready ? '' : 'disabled'}>${icon.check}Haan, sahi hai</button>` : ''}
+      ${actionable ? (pr.ready ? `<button class="btn primary" data-action="confirm">${icon.check}Haan, sahi hai</button>` : `<div class="waiting">${pr.changes.some(c => (c.parts || []).some(p => p.issues.includes('unit'))) ? 'Pehle unit chuniye' : 'Pehle upar theek kijiye'}</div>`) : ''}
     </div></div>`;
   sheet.hidden = false;
   sheet.querySelector('.sheet').focus({ preventScroll: true });
@@ -221,9 +242,11 @@ function changeHtml(c, ci) {
     const unit = p.issues.includes('unit'), feet = p.issues.includes('assumed_feet');
     return `<div class="change ${p.issues.some(i => i !== 'assumed_feet') ? 'issue' : ''}">
       <div class="row"><div class="t"><b>${esc(p.label || 'Part')}</b>${p.grain_lock ? '<span class="tag">grain seedha</span>' : ''}
-        ${unit ? `<div class="size">${p.raw.a ?? '?'} × ${p.raw.b ?? '?'} <span class="mm">?</span></div>` : `<div class="size">${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}</div><div class="mm mono">${p.length_mm} × ${p.width_mm} mm</div>`}</div>
-        <div class="qty">${p.qty ?? '?'}<small> piece</small></div></div>
-      ${unit || feet ? `<p class="ask">${ISSUE[unit ? 'unit' : 'assumed_feet']}</p><div class="choices">${['ft', 'in', 'cm', 'mm'].map(u => `<button class="chip ${feet && u === 'ft' ? 'on' : ''}" data-action="unit" data-ci="${ci}" data-pi="${pi}" data-unit="${u}">${{ ft: 'Foot', in: 'Inch', cm: 'cm', mm: 'mm' }[u]}</button>`).join('')}</div>` : ''}
+        ${unit ? `<div class="size">${p.raw.a ?? '?'} × ${p.raw.b ?? '?'} ?</div>` : `<div class="size">${feetInches(p.length_mm)} × ${feetInches(p.width_mm)}</div><div class="mm mono">${p.length_mm} × ${p.width_mm} mm · <span class="qty">× ${p.qty ?? '?'}</span></div>`}</div>
+        ${unit ? `<div class="qty">× ${p.qty ?? '?'}</div>` : sketch(p)}</div>
+      ${p.issues.includes('assumed_inch') ? `<p class="note">“foot” ke baad wala number inch maana hai.</p>` : ''}
+      ${p.maybe_inch ? `<p class="ask">Aakhri “${p.maybe_inch}” = ${p.maybe_inch} piece maana. Inch tha?</p><div class="choices"><button class="chip on" data-action="noop">${p.maybe_inch} piece</button><button class="chip" data-action="inch-not-qty" data-ci="${ci}" data-pi="${pi}">${p.maybe_inch} inch tha</button></div>` : ''}
+      ${unit || feet || p.unit_chosen ? `<p class="ask">${ISSUE[unit ? 'unit' : 'assumed_feet'] || 'Unit:'}</p><div class="choices units">${['ft', 'in', 'cm', 'mm'].map(u => `<button class="chip ${(p.unit_chosen ? p.unit_chosen === u : feet && u === 'ft') ? 'on' : ''}" data-action="unit" data-ci="${ci}" data-pi="${pi}" data-unit="${u}">${{ ft: 'Foot', in: 'Inch', cm: 'cm', mm: 'mm' }[u]}</button>`).join('')}</div>` : ''}
       ${issues(p.issues)}</div>`;
   }).join('');
   const target = c.target ? `${esc(c.target.label || 'Part')} · ${feetInches(c.target.length_mm)} × ${feetInches(c.target.width_mm)} · ${c.target.qty} pc` : '';
@@ -239,11 +262,21 @@ function changeHtml(c, ci) {
   return `<div class="change ${c.issues.length ? 'issue' : ''}"><div class="row"><div class="t">${lines[c.type] || esc(c.type)}</div></div>${issues(c.issues)}</div>`;
 }
 
+// the part drawn to scale inside an 8×4 outline: a wrong unit looks absurd before saving
+function sketch(p) {
+  const L = S.job?.job.sheet_length ?? 2440, W = S.job?.job.sheet_width ?? 1220;
+  const big = Math.max(p.length_mm, p.width_mm), small = Math.min(p.length_mm, p.width_mm);
+  const vbL = Math.max(L, big), vbW = Math.max(W, small);
+  return `<svg class="sketch" viewBox="-20 -20 ${vbL + 40} ${vbW + 40}" aria-hidden="true"><rect class="s" x="0" y="0" width="${L}" height="${W}"/><rect class="p" x="0" y="0" width="${big}" height="${small}"/></svg>`;
+}
+
 const MM = { ft: 304.8, in: 25.4, cm: 10, mm: 1 };
 function setUnit(ci, pi, unit) {
   const c = S.proposal.proposal.changes[ci], p = c.parts[pi];
-  const a = p.raw.a ?? p.length_mm / MM.ft, b = p.raw.b ?? p.width_mm / MM.ft;
-  p.length_mm = Math.round(a * MM[unit]); p.width_mm = Math.round(b * MM[unit]);
+  // convert only the side(s) said without a unit; a side with a spoken unit keeps its size
+  if (p.raw.a == null && p.raw.b == null) { p.raw = { a: p.length_mm / MM.ft, b: p.width_mm / MM.ft }; }   // "teen by paanch" read as feet
+  if (p.raw.a != null) p.length_mm = Math.round(p.raw.a * MM[unit]);
+  if (p.raw.b != null) p.width_mm = Math.round(p.raw.b * MM[unit]);
   p.issues = p.issues.filter(i => i !== 'unit' && i !== 'assumed_feet');
   const job = S.job?.job;
   if (job) {
@@ -253,8 +286,7 @@ function setUnit(ci, pi, unit) {
   c.issues = [...new Set(c.parts.flatMap(x => x.issues))];
   const blocking = ['unit', 'qty', 'too_small'];
   S.proposal.proposal.ready = S.proposal.proposal.changes.every(x => !x.issues.some(i => blocking.includes(i) || ['no_job', 'nothing_to_remove', 'label_not_found', 'label_ambiguous', 'sheet', 'kerf', 'thickness', 'rate'].includes(i)));
-  // keep the raw spoken numbers so a second tap can switch units again
-  p.raw = { a, b };
+  p.unit_chosen = unit;
   renderCard();
 }
 
@@ -273,7 +305,9 @@ async function confirm() {
     S.proposal = null; renderCard();
     const newJob = res.done.find(d => d.type === 'new_job');
     if (newJob) { location.hash = `#job/${newJob.job_id}`; toast('Naya kaam ban gaya'); return; }
+    const before = S.job.plan.sheets_used;
     await reloadJob();
+    if (S.job.plan.sheets_used !== before) document.querySelector('.summary .big')?.classList.add('bump');
     readBack(P, actions);
   } catch (e) { P.saving = false; toast(e.message, 'bad'); renderCard(); }
 }
@@ -304,17 +338,17 @@ async function speak(text) {
 // ---------- microphone ----------
 async function toggleMic() {
   if (S.rec) return stopMic();
-  if (!S.job) return toast('Pehle kaam kholiye');
+  if (!(await ensureJob())) return;
   if (S.me.voice.sarvam && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) return startRecorder();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Is browser mein mic nahi chalta. Size likh dijiye.', 'bad');
   const r = new SR(); r.lang = 'hi-IN'; r.interimResults = true; r.continuous = false;
   let final = '';
   S.rec = { phase: 'listening', live: '', stop: () => r.stop() };
-  r.onresult = (e) => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += `${e.results[i][0].transcript} `; else interim += e.results[i][0].transcript; } S.rec.live = (final + interim).trim(); renderJob(); };
-  r.onerror = (e) => { S.rec = null; renderJob(); if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Mic nahi chala. Size likh dijiye.', 'bad'); };
-  r.onend = () => { const text = final.trim() || S.rec?.live || ''; S.rec = null; renderJob(); if (text) understand(text, 'browser_mic'); };
-  r.start(); renderJob();
+  r.onresult = (e) => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += `${e.results[i][0].transcript} `; else interim += e.results[i][0].transcript; } S.rec.live = (final + interim).trim(); rerender(); };
+  r.onerror = (e) => { S.rec = null; rerender(); if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Mic nahi chala. Size likh dijiye.', 'bad'); };
+  r.onend = () => { const text = final.trim() || S.rec?.live || ''; S.rec = null; rerender(); if (text) understand(text, 'browser_mic'); };
+  r.start(); rerender();
 }
 async function startRecorder() {
   let stream;
@@ -399,6 +433,10 @@ document.addEventListener('click', async (e) => {
   if (a === 'close') { S.proposal = null; renderCard(); }
   if (a === 'confirm') confirm();
   if (a === 'unit') setUnit(Number(el.dataset.ci), Number(el.dataset.pi), el.dataset.unit);
+  if (a === 'inch-not-qty') {   // "2 foot 6": the 6 was inches, not pieces
+    const p = S.proposal.proposal.changes[Number(el.dataset.ci)].parts[Number(el.dataset.pi)];
+    p.width_mm = Math.round(p.width_mm + p.maybe_inch * 25.4); p.qty = 1; delete p.maybe_inch; renderCard();
+  }
   if (a === 'edit-part') editPart(el.dataset.id);
   if (a === 'delete-part') { await api(`/api/jobs/${S.job.job.id}/parts/${el.dataset.id}`, { method: 'PATCH', body: { remove: true } }); closeSheet(); await reloadJob(); toast('Part hata diya'); }
   if (a === 'job-settings') jobSettings();
@@ -412,7 +450,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !documen
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, kind = f.dataset.form;
-  if (kind === 'type') { const text = f.text.value.trim(); if (!text) return; if (!S.job) return toast('Pehle kaam kholiye'); f.text.value = ''; understand(text, 'typed'); }
+  if (kind === 'type') { const text = f.text.value.trim(); if (!text) return; f.text.value = ''; if (!(await ensureJob())) return; understand(text, 'typed'); }
   if (kind === 'part') {
     const d = Object.fromEntries(new FormData(f));
     try { await api(`/api/jobs/${S.job.job.id}/parts/${f.dataset.id}`, { method: 'PATCH', body: { label: d.label, length_mm: Number(d.length_mm), width_mm: Number(d.width_mm), qty: Number(d.qty), grain_lock: Boolean(d.grain_lock), edge_band: Boolean(d.edge_band) } }); closeSheet(); await reloadJob(); }
@@ -421,7 +459,9 @@ document.addEventListener('submit', async (e) => {
   if (kind === 'job') {
     const d = Object.fromEntries(new FormData(f));
     const job = S.job.job.id;
-    const actions = [{ type: 'set_sheet', length_mm: Number(d.sheet_length), width_mm: Number(d.sheet_width) }, { type: 'set_thickness', mm: Number(d.thickness) }, { type: 'set_kerf', mm: Number(d.kerf) }];
+    const actions = [{ type: 'set_sheet', length_mm: Number(d.sheet_length), width_mm: Number(d.sheet_width) }];
+    if (d.thickness !== '') actions.push({ type: 'set_thickness', mm: Number(d.thickness) });
+    if (d.kerf !== '') actions.push({ type: 'set_kerf', mm: Number(d.kerf) });   // an empty field keeps the old value, never 0
     if (d.sheet_rate) actions.push({ type: 'set_rate', rupees: Number(d.sheet_rate) });
     if (d.band_rate) actions.push({ type: 'set_band_rate', rupees: Number(d.band_rate) });
     try {

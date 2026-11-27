@@ -3,6 +3,7 @@
 // (sava, sadhe, paune, dedh, dhai, aadha), foot/inch/cm/mm/meter in many spellings, 2'6", "2 ft 6 in".
 
 export const MM = { ft: 304.8, in: 25.4, cm: 10, mm: 1, m: 1000 };
+const BY = /^(by|bai|baai|bye|into|cross|guna|gunaa|x|बाय|बाई|गुणा|lambai|lamba|lambi|length|लंबाई)$/u;
 
 const ONES = {
   zero: 0, shunya: 0, ek: 1, one: 1, do: 2, two: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4,
@@ -82,6 +83,15 @@ export function readLength(tokens, i) {
     const n = readNumber(tokens, j);
     if (!n) break;
     const u = unitOf(tokens[n.next] ?? '');
+    // "paanch foot chhe by …" / "1 foot 10, 2": after feet, a bare number under 12 is inches ONLY when more follows
+    // (a "by", or another number = the quantity). A lone last number ("ek foot paanch") is the quantity.
+    if (!u && parts === 1 && unit === 'ft' && n.value > 0 && n.value < 12) {
+      let k = n.next; while (tokens[k] === ',') k++;
+      const nx = tokens[n.next] ?? '';
+      if (BY.test(nx) || (k < tokens.length && readNumber(tokens, k) && !unitOf(tokens[readNumber(tokens, k).next] ?? ''))) {
+        return { mm: mm + n.value * MM.in, next: n.next, unit, unitless: false, assumedInch: true };
+      }
+    }
     if (!u) { if (parts === 0) bare = n; break; }
     // inches after feet ("do foot chhe inch") but never feet after inches
     if (parts > 0 && !(unit === 'ft' && u === 'in')) break;
