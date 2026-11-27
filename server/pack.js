@@ -33,12 +33,17 @@ export function pack(parts, sheet, kerf = 3) {
   // then a seeded search: swap a few pieces in the best order and keep improvements (same input → same plan)
   let seed = 1234567;
   const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
-  const budget = pieces.length > 1 ? Math.min(400, Math.floor(60000 / Math.max(1, pieces.length))) : 0;
+  // small swaps around the best order, plus every fifth try a full reshuffle to escape local optima (seeded).
   const lowerBound = Math.ceil(pieces.reduce((a, p) => a + p.l * p.w, 0) / (L * W));
-  for (let k = 0; k < budget && bestPlan.length > lowerBound; k++) {
-    const list = [...bestOrder];
-    for (let s = 0; s < 1 + rnd(3); s++) { const i = rnd(list.length), j = rnd(list.length); [list[i], list[j]] = [list[j], list[i]]; }
-    for (const split of ['short', 'long']) tryIt(list, split, bestOpts[1]);
+  // deterministic: a fixed number of tries for the job size (the time limit is only a safety net), so the same job
+  // always shows the same plan
+  const until = Date.now() + 250;
+  const maxIter = pieces.length > 1 ? Math.min(600, Math.floor(120000 / pieces.length)) : 0;
+  for (let k = 0; k < maxIter && bestPlan.length > lowerBound && Date.now() < until; k++) {
+    let list;
+    if (k % 5 === 4) { list = [...pieces]; for (let i = list.length - 1; i > 0; i--) { const j = rnd(i + 1); [list[i], list[j]] = [list[j], list[i]]; } }
+    else { list = [...bestOrder]; for (let s = 0; s < 1 + rnd(3); s++) { const i = rnd(list.length), j = rnd(list.length); [list[i], list[j]] = [list[j], list[i]]; } }
+    for (const split of ['short', 'long']) for (const turn of k % 5 === 4 ? ['free', 'never', 'always'] : [bestOpts[1]]) tryIt(list, split, turn);
   }
   return summarize(bestPlan, L, W, kerf, pieces.length, tooBig);
 }

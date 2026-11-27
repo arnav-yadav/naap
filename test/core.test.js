@@ -154,3 +154,8 @@ test('review: a forged huge quantity cannot freeze the packer', () => {
   assert.ok(Date.now() - t0 < 5000);
   assert.ok(plan.pieces <= 800);
 });
+
+test('packing is deterministic: the same job always gives the same plan', () => {
+  const list = [P(1829, 560, 2, { grain_lock: true }), P(900, 560, 2), P(870, 540, 4), P(1820, 448, 2, { grain_lock: true }), P(870, 100, 3), P(686, 305, 5)];
+  assert.equal(JSON.stringify(pack(list, SHEET, 3).sheets), JSON.stringify(pack(list, SHEET, 3).sheets));
+});
