@@ -51,8 +51,10 @@ A carpenter speaks plywood part sizes in Hindi, the way they measure ("shelf sav
 
 ## 7. Evidence (fill after testing)
 - **Measurement grammar:**
-  - 43/43 written test sentences right, 0 unsafe;
-  - in an adversarial test of 207 realistic utterances, none was saved silently wrong: 180 right, the rest asked or questioned on the card. Recorded: [N]/[N] by [speakers].
+  - 53/53 written test sentences right, 0 unsafe;
+  - adversarial test 1 (207 realistic utterances): first run found 54 sizes saved wrong (e.g. "600 by 400 12" read as 600 × 412); after fixing, 0;
+  - adversarial test 2 (200 unseen utterances): 180 right, 17 asked, 0 saved wrong.
+- **The lesson:** every word must be accounted for. If the app can't place a number or a correction ("4 nahi 5"), it asks. Recorded: [N]/[N] by [speakers].
 - **Packing:**
   - 200 random wardrobes with no overlaps or pieces off the sheet;
   - 12 pieces of 600×400 mm on one 8×4 sheet, as expected;
