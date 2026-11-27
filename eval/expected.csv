@@ -42,3 +42,13 @@ S40,side 6 foot by 2 foot grain seedha do piece,1829x610x2g
 S41,shelf 2 foot by 1 foot ek darjan,610x305x12
 S42,shutter 6 foot by 1.5 foot 2 grain ghumana mat,1829x457x2g
 S43,shelf 2 by 1,ASK
+G01,shelf 2ft by 1ft 4pcs,610x305x4
+G02,shelf 2 foot by 1 foot for piece,ASK
+G03,shelf 2 foot by 1 foot do do piece,610x305x2
+G04,shelf 2 foot by 1 foot ki jagah 2 foot by 10 inch,ASK
+G05,side ka size badal ke 6 foot by 2 foot karo,ASK
+G06,shelf ke 4 piece 2 foot by 1 foot,610x305x4
+G07,side 7 foot by 2 foot ke 2 piece,2134x610x2
+G08,side 2100 x 560 x 2,2100x560x2
+G09,side 7 foot by 2 foot 2 piece, 8 by 4 sheet,CMD:add_parts+set_sheet
+G10,kitchen ke liye 4 shutter 2 foot by 2 foot,610x610x4

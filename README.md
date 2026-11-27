@@ -77,18 +77,19 @@ speech (phone mic, or Sarvam saaras when keyed)
 
 ## Evaluation
 
-`eval/expected.csv` holds 43 sentences:
+`eval/expected.csv` holds 53 sentences:
 - 22 part sizes, including 8 written after the parser was built;
 - 3 that must make the app ask a question;
 - 5 voice commands;
-- 13 hard cases from an adversarial review of 247 utterances.
+- 23 hard cases from two adversarial reviews.
 
 Run `node eval/run.js`. With a Sarvam key, `node eval/run.js --audio` scores recordings in `eval/audio/`.
 
 | Run | Correct | Unsafe (a wrong size ready to save) |
 |---|---|---|
-| Written sentences, built-in parser | 43/43 | 0 |
-| Adversarial review: 207 realistic utterances | 180 right, 14 asked, 2 shown with a question on the card | 0 silent |
+| Written sentences, built-in parser | 53/53 | 0 |
+| Adversarial review 1: 207 realistic utterances | 180 right, 14 asked, 2 shown with a question on the card | 0 silent |
+| Adversarial review 2: 200 new utterances (generalisation check) | 180 right, 17 asked, 2 over-asked, 1 shown with a question on the card | 0 silent |
 | Recorded voice | *to do* | |
 
 ## What it depends on

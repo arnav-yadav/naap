@@ -45,6 +45,9 @@ export function normalize(text) {
     .replace(/(\d)\s*(?:'|’)\s*(\d+)\s*(?:"|”)/g, '$1 ft $2 in')      // 2'6" → 2 ft 6 in (inch mark required: 6' 2 = 6 ft, qty 2)
     .replace(/(\d)\s*(?:'|’)/g, '$1 ft ').replace(/(\d)\s*(?:"|”)/g, '$1 in ')
     .replace(/(\d)\s*(?:ft|feet|foot)\s*(\d+)\s*(?:in|inch)\b/g, '$1 ft $2 in')   // 2ft6in
+    .replace(/(\d)(pcs|pc|pieces|piece|nos|nag)\b/g, '$1 $2')                       // 4pcs
+    .replace(/([a-z\u0900-\u097f]\s)x(\d+)(?=\s|$)/gu, '$1qty $2')                   // "6 ft x2" = 2 pieces (glued x, after a word)
+    .replace(/(^|\s)(\S+) \2 (piece|pieces|pcs|pc|nag)(?=\s|$)/g, '$1$2 $3')          // "chaar chaar piece" = 4 piece
     .replace(/(\d)(mm|cm|ft|in|m)\b/g, '$1 $2')
     .replace(/(\d)\s*[x×✕*]\s*(\d)/g, '$1 by $2')
     .replace(/\s+[x×✕*]\s+/g, ' by ')
@@ -77,6 +80,8 @@ export function readNumber(tokens, i) {
     break;
   }
   let value = total + cur;
+  // "teen point do" = 3.2
+  if (/^(point|dashamlav|दशमलव)$/u.test(tokens[j] ?? '')) { const d = one(tokens[j + 1]); if (d !== undefined && d < 10) { value += d / 10; j += 2; } }
   if (pre) value = pre < 0 ? value + pre : value + pre;   // sava/sadhe add, paune subtracts
   return { value, next: j };
 }

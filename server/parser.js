@@ -5,7 +5,7 @@ import { normalize, readNumber, readLength, resolveUnitless, unitOf, MM } from '
 
 const SEP = new Set(['by', 'bai', 'baai', 'bye', 'buy', 'pai', 'vy', 'baay', 'into', 'cross', 'guna', 'gunaa', 'बाय', 'बाई', 'गुणा', 'x']);
 const QTY_WORDS = /^(piece|pieces|pc|pcs|peace|nag|nos|no|qty|quantity|pis|पीस|नग)$/u;
-const FILLER = new Set(['ka', 'ki', 'ke', 'ko', 'ek', 'ye', 'yeh', 'woh', 'wala', 'wali', 'wale', 'chahiye', 'banana', 'banao', 'bana', 'do', 'de',
+const FILLER = new Set(['i', 'need', 'needs', 'want', 'make', 'cut', 'banana', 'chahiye', 'mujhe', 'humein', 'ka', 'ki', 'ke', 'ko', 'ek', 'ye', 'yeh', 'woh', 'wala', 'wali', 'wale', 'chahiye', 'banana', 'banao', 'bana', 'do', 'de',
   'dena', 'and', 'aur', 'phir', 'fir', 'then', 'also', 'hai', 'hain', 'the', 'a', 'of', 'for', 'liye', 'lambai', 'chaudai', 'chauda', 'lamba',
   'height', 'width', 'length', 'size', 'naap', ',', 'please', 'bhai', 'ji', 'और', 'का', 'की', 'के', 'को', 'चाहिए', 'वाला']);
 const GRAIN = /(grain|reshe|resha|dhaari|dhari|lines?)\s*(seedha|seedhi|sidha|sidhi|seedhe|lock|fix|same|ek taraf|ghumana mat|mat ghumana|ka dhyan|dhyan|wala|wali)/u;
@@ -70,6 +70,8 @@ export function parseUtterance(text, { lastLabel = null } = {}) {
   // ----- parts first: any "LENGTH by LENGTH" makes this a parts sentence (settings words inside it are labels) -----
   const { parts, rest } = readParts(tokens, lastLabel);
   if (parts.length) {
+    // "X ki jagah Y", "size badal ke …": an edit, not a new part → ask
+    if (/(?:^|\s)(jagah|badal|badlo|badle|change|instead|bajaye|replace|ki bajay)(?=\s|$)/u.test(t)) return { intent: 'unclear', question: 'edit_or_add', actions: [] };
     // a remove command next to a size ("shelf 2 foot by 1 foot hata do"): add or remove? ask
     if (LAST.test(t) || REMOVE.test(` ${t} `)) return { intent: 'unclear', question: 'add_or_remove', actions: [] };
     const actions = [{ type: 'add_parts', parts }];
@@ -137,6 +139,7 @@ function settingsActions(t, tokens) {
     const near = tokens.slice(Math.max(0, k - 3), k).join(' ');
     actions.push({ type: /(patti|edge|banding|beading|पट्टी)/u.test(near) ? 'set_band_rate' : 'set_rate', rupees: n.value });
   });
+  { const m = t.match(/(\d+(?:\.\d+)?)\s*(?:rupaye|rupay|rupees|rs)(?=\s|$)/u); if (m && EDGE.test(t) && !actions.some(a => a.type === 'set_band_rate')) actions.push({ type: 'set_band_rate', rupees: Number(m[1]) }); }
   if (EDGE.test(t) && !actions.some(a => a.type === 'set_band_rate')) actions.push({ type: 'edge_band', on: !NO.test(t.replace(EDGE, ' ')) });
   return actions;
 }
@@ -146,6 +149,7 @@ function settingsActions(t, tokens) {
 // 'unclear' (blocking), so the app asks instead of silently saving half of what was said.
 function readParts(tokens, lastLabel) {
   const parts = [];
+  const skipped = [];   // sheet-size phrases inside a parts sentence: handed back as settings
   const hasNumber = (list) => list.some((x, k) => readNumber(list, k) && !/^(ek|do|de)$/u.test(x));
   let i = 0, labelStart = 0;
   while (i < tokens.length) {
@@ -160,21 +164,34 @@ function readParts(tokens, lastLabel) {
     while (labelTokens.length && JOINERS.has(labelTokens[0])) labelTokens.shift();
     const sheetAfter = /^(sheet|board|ply|plywood|शीट|प्लाई)$/u.test(tokens[b.next] ?? '') || (tokens[b.next] === 'ka' && /^(sheet|board|शीट)$/u.test(tokens[b.next + 1] ?? ''));
     const sheetBefore = labelTokens.length && labelTokens.every(x => /^(sheet|board|ply|plywood|ka|ki|size|शीट)$/u.test(x)) && labelTokens.some(x => /^(sheet|board|शीट)$/u.test(x));
-    if (sheetAfter || sheetBefore) { i = b.next + (sheetAfter ? (tokens[b.next] === 'ka' ? 2 : 1) : 0); labelStart = i; continue; }
+    if (sheetAfter || sheetBefore) { const end = b.next + (sheetAfter ? (tokens[b.next] === 'ka' ? 2 : 1) : 0); skipped.push(tokens.slice(sheetBefore ? labelStart : i, end).join(' ') + (sheetBefore ? '' : '')); if (sheetBefore && !/sheet|board/.test(skipped.at(-1))) skipped[skipped.length - 1] += ' sheet'; if (!sheetAfter) skipped[skipped.length - 1] = `${tokens.slice(i, end).join(' ')} sheet`; i = end; labelStart = i; continue; }
 
     const ra = a.unitless ? resolveUnitless(a.value, b.unit) : { mm: a.mm, assumed: null };
     const rb = b.unitless ? resolveUnitless(b.value, a.unit) : { mm: b.mm, assumed: null };
     let j = b.next;
     let k = j; while (tokens[k] === ',') k++;
+    // "… ke 2 piece", "… bas ek", "… total 4": skip a little filler before the count
+    { let f = k; while (/^(ke|ka|ki|bas|total|sirf|kul|qty)$/u.test(tokens[f] ?? '') && f < k + 2) f++; if (f > k && readQty(tokens, f)) k = f; }
     let q = readQty(tokens, k);
+    // "2100 x 560 x 2": a third "by" followed by a plain count and nothing more is the quantity
+    if (!q && SEP.has(tokens[k] ?? '')) { const n = readNumber(tokens, k + 1); const nx = n && tokens[n.next]; if (n && Number.isInteger(n.value) && n.value <= 200 && !unitOf(nx ?? '') && (!nx || nx === ',' || QTY_WORDS.test(nx) || JOINERS.has(nx))) q = { qty: n.value, next: QTY_WORDS.test(nx ?? '') ? n.next + 1 : n.next, word: true }; }
     // count said before the label: "4 shelf …", "aur chaar shelf …"
-    const lead = readNumber(labelTokens, 0);
-    const leadQty = lead && lead.next < labelTokens.length && /\p{L}/u.test(labelTokens[lead.next]) && !FILLER.has(labelTokens[lead.next]) && !unitOf(labelTokens[lead.next]) ? lead : null;
+    let lead = readNumber(labelTokens, 0);
+    let leadQty = lead && lead.next < labelTokens.length && /\p{L}/u.test(labelTokens[lead.next]) && !FILLER.has(labelTokens[lead.next]) && !unitOf(labelTokens[lead.next]) ? lead : null;
+    // a single count inside the label: "shelf ke 4 piece …", "kitchen ke liye 4 shutter …", "I need 4 shelves …"
+    let midIdx = -1;
+    if (!leadQty) {
+      const nums = labelTokens.map((x, k2) => (readNumber(labelTokens, k2) && !/^(ek|do|de)$/u.test(x) || /^\d+$/.test(x) ? k2 : -1)).filter(k2 => k2 >= 0);
+      if (nums.length === 1) {
+        const n = readNumber(labelTokens, nums[0]); const nx = labelTokens[n.next] ?? '';
+        if (n && Number.isInteger(n.value) && n.value >= 1 && n.value <= 200 && (QTY_WORDS.test(nx) || (/\p{L}/u.test(nx) && !unitOf(nx) && !FILLER.has(nx)))) { midIdx = nums[0]; leadQty = { value: n.value, next: n.next, mid: true }; }
+      }
+    }
     const issues = [];
     if (q) j = q.next;
     while (tokens[j] === ',') j++;
     // label words: before the size, else right after it ("2 foot by 1 foot shelf 4")
-    const labelWords = leadQty ? labelTokens.slice(leadQty.next) : labelTokens;
+    const labelWords = leadQty ? (leadQty.mid ? [...labelTokens.slice(0, midIdx), ...labelTokens.slice(leadQty.next)] : labelTokens.slice(leadQty.next)) : labelTokens;
     let label = labelFrom(labelWords), trailingEnd = j;
     if (!label) {
       let e = j; while (e < tokens.length && !readNumber(tokens, e) && !GRAIN.test(tokens.slice(e, e + 3).join(' ')) && tokens[e] !== ',' && !UNSURE.test(tokens[e]) && !JOINERS.has(tokens[e])) e++;
@@ -219,9 +236,9 @@ function readParts(tokens, lastLabel) {
   const last = parts[parts.length - 1];
   const restTokens = last ? tokens.slice(labelStart) : [];
   if (last && restTokens.some(x => UNSURE.test(x)) && !last.issues.includes('unclear')) last.issues.push('unclear');
-  // a number left over that isn't a setting ("… dono taraf 2") → ask
-  if (last && !last.issues.includes('unclear') && restTokens.some((x, k) => readNumber(restTokens, k)) && !settingsActions(restTokens.join(' '), restTokens).length) last.issues.push('unclear');
-  return { parts, rest: restTokens.join(' ') };
+  // a number, digit or quantity word left over that isn't a setting ("… dono taraf 2", "… for piece") → ask
+  if (last && !last.issues.includes('unclear') && restTokens.some((x, k) => readNumber(restTokens, k) || /\d/.test(x) || QTY_WORDS.test(x)) && !settingsActions(restTokens.join(' '), restTokens).length) last.issues.push('unclear');
+  return { parts, rest: [...skipped, restTokens.join(' ')].filter(Boolean).join(' , ') };
 }
 
 // does a part start at e? ("4 shelf 2 foot by …", "shelf 2 foot by …")
