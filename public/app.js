@@ -1,4 +1,4 @@
-// Barhai Cut — phone app. Speak sizes → see what was understood → confirm → cut plan updates.
+// Naap — phone app. Speak sizes → see what was understood → confirm → cut plan updates.
 const $app = document.getElementById('app');
 const S = { me: null, jobs: [], job: null, view: null, proposal: null, rec: null, busy: false };
 
@@ -68,7 +68,7 @@ const reloadJob = () => openJob(S.job.job.id);
 // ---------- home ----------
 function renderHome() {
   $app.innerHTML = `
-  <header class="top"><div class="brand">${icon.saw}<span>Barhai Cut</span></div></header>
+  <header class="top"><div class="brand">${icon.saw}<span>Naap</span></div></header>
   <section class="hero-home">
     <h1>Bol ke naap do. <em>Ply kam kharcho.</em></h1>
     <p>Part ka size Hindi mein boliye — “shelf sava do foot by ek foot, paanch piece”. App batayega kitni sheet lagengi, kaise kaatna hai, aur kitna kharcha.</p>
@@ -421,7 +421,7 @@ function shareText() {
     ...parts.map(p => `• ${p.label || 'Part'}: ${feetInches(p.length_mm)} × ${feetInches(p.width_mm)} (${p.length_mm}×${p.width_mm} mm) — ${p.qty} pc${p.grain_lock ? ', grain seedha' : ''}`), '',
     `Sheet chahiye: *${plan.sheets_used}*  ·  bekaar ${plan.waste_pct}%`,
     ...(edge_band_m ? [`Patti: ${edge_band_m} m`] : []),
-    ...(cost.total != null ? [`Material kharcha: *${rupee(cost.total)}*`] : []), '', '— Barhai Cut se banaya'];
+    ...(cost.total != null ? [`Material kharcha: *${rupee(cost.total)}*`] : []), '', '— Naap se banaya'];
   return lines.join('\n');
 }
 async function share() {

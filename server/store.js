@@ -33,7 +33,7 @@ export class StoreError extends Error { constructor(code, message, status = 400)
 const now = () => new Date().toISOString();
 export const newId = (p) => `${p}_${crypto.randomBytes(6).toString('base64url')}`;
 
-export function openStore(file = process.env.DB_PATH || './data/barhai.db') {
+export function openStore(file = process.env.DB_PATH || './data/naap.db') {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);

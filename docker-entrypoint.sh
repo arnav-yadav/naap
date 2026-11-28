@@ -1,7 +1,7 @@
 #!/bin/sh
 # Hosts often mount the persistent disk owned by root. Fix ownership once, then run as the unprivileged "node" user.
 set -e
-DATA_DIR="$(dirname "${DB_PATH:-/data/dabbadesk.db}")"
+DATA_DIR="$(dirname "${DB_PATH:-/data/naap.db}")"
 if [ "$(id -u)" = "0" ]; then
   mkdir -p "$DATA_DIR"
   chown -R node:node "$DATA_DIR"

@@ -1,4 +1,4 @@
-// Barhai Cut — HTTP server (Node standard library only).
+// Naap — HTTP server (Node standard library only).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -160,7 +160,7 @@ process.on('unhandledRejection', (e) => console.error('unhandled', e));
 for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { server.close(() => { try { db.close(); } catch { /* closed */ } process.exit(0); }); setTimeout(() => process.exit(0), 4000).unref(); });
 
 server.listen(PORT, () => {
-  console.log(`Barhai Cut running on http://localhost:${PORT}`);
+  console.log(`Naap running on http://localhost:${PORT}`);
   console.log(`Speech (Sarvam): ${voiceStatus().sarvam ? 'on' : 'key not set → phone mic / typing'} · Measurements: built-in Hindi parser (no key needed)`);
 });
 

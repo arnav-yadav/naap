@@ -1,7 +1,7 @@
-# Barhai Cut — zero npm dependencies; Node's built-in SQLite and HTTP server.
+# Naap — zero npm dependencies; Node's built-in SQLite and HTTP server.
 FROM node:24-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000 DB_PATH=/data/barhai.db
+ENV NODE_ENV=production PORT=3000 DB_PATH=/data/naap.db
 COPY package.json ./
 COPY server ./server
 COPY public ./public

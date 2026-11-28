@@ -1,9 +1,9 @@
-# Barhai Cut — pitch deck draft (text only; judges read words)
+# Naap — pitch deck draft (text only; judges read words)
 
 > Draft for Arnav. Numbers in [brackets] need checking or filling. Same structure as the DabbaDesk deck so the two can be compared side by side.
 
 ## 1. One line
-A carpenter speaks plywood part sizes in Hindi, the way they measure ("shelf sava do foot by ek foot, paanch piece"). Barhai Cut shows how many sheets to buy, how to cut them, and what the material will cost.
+A carpenter speaks plywood part sizes in Hindi, the way they measure ("shelf sava do foot by ek foot, paanch piece"). Naap shows how many sheets to buy, how to cut them, and what the material will cost.
 
 ## 2. The problem
 - **A carpenter quoting a wardrobe or kitchen has to:**

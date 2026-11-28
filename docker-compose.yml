@@ -1,5 +1,5 @@
 services:
-  barhai-cut:
+  naap:
     build: .
     ports:
       - "${HOST_PORT:-3000}:3000"
@@ -8,7 +8,7 @@ services:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
     volumes:
-      - barhai-data:/data
+      - naap-data:/data
     restart: unless-stopped
 volumes:
-  barhai-data:
+  naap-data:

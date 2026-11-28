@@ -1,6 +1,6 @@
-# Barhai Cut — *bol ke kaato*
+# Naap — *bol ke kaato*
 
-**A carpenter speaks plywood part sizes in Hindi, the way they're measured on site: "shelf sava do foot by ek foot, paanch piece".** Barhai Cut reads every part back in feet-inches and mm, then works out:
+**A carpenter speaks plywood part sizes in Hindi, the way they're measured on site: "shelf sava do foot by ek foot, paanch piece".** Naap reads every part back in feet-inches and mm, then works out:
 - **how many 8×4 sheets to buy**;
 - **how to cut them**: a drawing of each sheet with every piece labelled;
 - **the material cost**, and the reusable offcut left over.
